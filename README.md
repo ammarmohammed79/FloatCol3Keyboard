@@ -1,29 +1,52 @@
-# FloatCol3 Keyboard — كيبورد العمود العائم (3 أعمدة)
+# FloatCol3 Keyboard
 
-تطبيق لوحة مفاتيح أندرويد (`InputMethodService`) بتصميم **عمودي عائم (Floating Vertical Column)** يحتوي على **3 أعمدة من الأزرار** فقط في كل صف، مصمم للكتابة السريعة والمريحة بيد واحدة بالعربية والإنجليزية فوق أي تطبيق.
+A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodService`) built in Kotlin for fast, comfortable one-handed typing in **English and Arabic** over any app.
 
-## التحميل المباشر (APK — جاهز للتثبيت على أندرويد)
-- **[اضغط هنا لتحميل FloatCol3Keyboard-v1.2.0.apk مباشرة](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.2.0.apk)** (4.6 MB — موقّع وجاهز للتثبيت على Android 7.0+)
-- أو من مجلد [`releases/FloatCol3Keyboard-v1.2.0.apk`](releases/FloatCol3Keyboard-v1.2.0.apk)
+## Direct Download (APK)
+- **[Download FloatCol3Keyboard-v1.2.0.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.2.0.apk)** (4.6 MB — signed Release APK, Android 7.0+ / API 24–35)
+- Or browse the [`releases/`](releases/FloatCol3Keyboard-v1.2.0.apk) folder.
 
-## المزايا الرئيسية (v1.2.0)
-- **تصميم عمودي عائم بـ 3 أعمدة في كل صف**:
-  - **الوضع المباشر (`3×N`)**: كل حرف له زر مستقل مرتب في 3 أعمدة (العربية 10×3 بترتيب أبجدي أو حسب الأكثر استخداماً، الإنجليزية 9×3 مع `Shift / Caps Lock`، الأرقام والرموز 7×3).
-  - **الوضع المدمج (`3×4`)**: لوحة صغيرة بنظام النقر المتعدد (`Multi-Tap`) مع نافذة منبثقة من 3 أعمدة عند الضغط المستمر.
-- **تخصيص كامل للأزرار والحروف الثانوية (الضغط المستمر)**:
-  - محرر تفاعلي يتيح تعديل الحرف الأساسي وتغيير/إضافة/مسح الحروف الثانوية لأي مفتاح (مع اختصارات إضافة سريعة للتشكيل العربي `َ ُ ِ ّ ْ` والهمزات والإيموجي).
-  - ضبط سرعة الضغط المستمر (`200ms – 650ms`)، مع إدخال مباشر إذا كان للمفتاح حرف ثانوي واحد أو قائمة 3 أعمدة عند وجود أكثر من حرف.
-- **10 ثيمات و5 أشكال للأزرار**:
-  - الثيمات: رمادي داكن، أسود أموليد، أزرق ليلي، زمردي داكن، وردي مخملي، ذهبي دافئ، بنفسجي ملكي، نيون سايبربانك، فاتح زجاجي، وأزرق سماوي.
-  - أشكال الأزرار: مستدير، دائري/كبسولة، مربّع عصري، بإطار زجاجي، وثلاثي الأبعاد (`3D Tactile`).
-  - التحكم بعرض العمود (`156dp – 248dp`)، ارتفاع الأزرار (`28dp – 46dp`)، حجم الخط، الخط العريض، والشفافية (`60% – 100%`).
-- **أيقونات Vector واضحة ونافذة عائمة حقيقية**:
-  - أيقونة الكرة الأرضية لتبديل اللغة، وأيقونات Vector قياسية واضحة لمفتاحي `Enter` و`Backspace`.
-  - تعتمد على `InputMethodService.onComputeInsets` مع `TOUCHABLE_INSETS_REGION` لتمرير اللمسات خارج لوحة المفاتيح مباشرة إلى التطبيق الخلفي، مع سحب حر وتثبيت مغناطيسي على حواف الشاشة وزر طيّ سريع.
+## Key Features (v1.2.0)
 
-## البناء من الكود المصدري
+### 1. Floating Vertical 3-Column Layout
+- **Direct 3-Column Mode (`3×N`)**: Every letter has its own dedicated key arranged cleanly across 3 columns (English 9×3 with Shift/Caps Lock, Arabic 10×3 with selectable Alphabetical or Frequency-first order, and Numbers/Symbols 7×3).
+- **Compact Multi-Tap Mode (`3×4`)**: Ultra-compact 3×4 floating keypad with smart multi-tap letter cycling and a 3-column long-press picker popup.
+- **3-Column Bottom Action Row**: Dedicated Backspace (with hold-to-repeat), Space, and context-aware Enter/Search/Send/Done action key.
+
+### 2. True Floating Window Experience
+- Built on Android's native `InputMethodService` using `onComputeInsets` with `TOUCHABLE_INSETS_REGION` so touches outside the floating panel pass straight through to the app underneath without resizing the screen or requiring overlay permissions.
+- **Free Drag & Magnetic Edge Snap**: Drag the top handle anywhere on screen, snap smoothly to left/right screen edges, or double-tap the handle to jump between left and right sides.
+- **Quick Collapse Pill**: Minimize the floating column into a compact draggable pill button (`⌨ 3×`) and tap to reopen instantly.
+
+### 3. Full Primary & Secondary Key Customization
+- **Interactive Key Editor**: Tap any key in the companion app's 3-column editor grid (English, Arabic, or Symbols) to change its primary character, symbol, or emoji.
+- **Secondary (Long-Press) Characters Editor**: Add, remove, clear, or customize the secondary characters triggered on long press for any key, including quick-add presets for diacritics, punctuation, and emojis.
+- **Adjustable Long-Press Speed**: Configure the long-press trigger delay from `200 ms` to `650 ms`. Keys with a single secondary character commit immediately on hold; keys with multiple secondary characters open a floating 3-column variant picker.
+
+### 4. Themes, Button Shapes & Crisp Vector Icons
+- **10 Built-In Themes**: Dark Slate, AMOLED Black, Midnight Blue, Emerald Dark, Velvet Rose, Warm Amber, Royal Violet, Cyber Neon, Frost Light, and Ocean Breeze.
+- **5 Button Styles**: Rounded, Pill, Sharp, Outlined Glass, and 3D Tactile.
+- **Fine-Grained Sizing**: Adjust column width (`156dp – 248dp`), button height (`28dp – 46dp`), key font size (`12sp – 22sp`), bold labels, opacity (`60% – 100%`), and haptic vibration.
+- **Crisp Vector Icons**: Custom vector Globe icon for language switching, plus clean Material vector icons for Enter, Search, Send, Done, Next, and Backspace.
+
+## Installation on Android
+1. Download [`FloatCol3Keyboard-v1.2.0.apk`](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.2.0.apk) on your Android device and install it (allow installing from unknown sources if prompted).
+2. Open **FloatCol3 Keyboard**, tap **Open Keyboard Settings**, and enable **FloatCol3 (3-Column Floating)**.
+3. Tap **Choose Input Method**, select **FloatCol3 Keyboard**, and test it directly inside the app's built-in typing area.
+
+## Building from Source
+Requirements: JDK 17+, Android SDK 35, Gradle 8.8+.
+
 ```bash
+git clone https://github.com/ammarmohammed79/FloatCol3Keyboard.git
+cd FloatCol3Keyboard
 gradle testDebugUnitTest assembleDebug
 ```
-- متطلبات البناء: JDK 17+، Android SDK 35، Gradle 8.8+.
-- الأجهزة المدعومة: Android 7.0 (API 24) حتى Android 15/16 (Target SDK 35).
+
+## Project Structure
+- `app/src/main/java/com/floatcol3/keyboard/ime/` — `FloatCol3InputMethodService` (floating IME window & touch pass-through)
+- `app/src/main/java/com/floatcol3/keyboard/ui/` — `FloatingKeyboardView` & `MainActivity` (floating keyboard UI, settings, and visual key editor)
+- `app/src/main/java/com/floatcol3/keyboard/model/` — 3-column layout definitions, 10 themes, key shapes, and custom key override models
+- `app/src/main/java/com/floatcol3/keyboard/engine/` — `MultiTapEngine` & `FloatingPositioner` (bounds clamping and edge snapping)
+- `app/src/main/java/com/floatcol3/keyboard/data/` — `KeyboardPreferences` (`SharedPreferences` persistence)
+- `app/src/test/java/com/floatcol3/keyboard/` — Unit tests covering 3-column invariants, multi-tap logic, positioning, and key overrides

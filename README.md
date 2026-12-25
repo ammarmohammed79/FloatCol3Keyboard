@@ -2,8 +2,9 @@
 
 تطبيق لوحة مفاتيح أندرويد (`InputMethodService`) بتصميم **عمودي عائم (Floating Vertical Column)** يحتوي على **3 أعمدة من الأزرار** فقط في كل صف، مصمم للكتابة السريعة والمريحة بيد واحدة بالعربية والإنجليزية فوق أي تطبيق.
 
-## التحميل المباشر (APK)
-حمّل أحدث نسخة موقّعة وجاهزة للتثبيت على أندرويد من صفحة [Releases](https://github.com/ammarmohammed79/FloatCol3Keyboard/releases) (`FloatCol3Keyboard-v1.2.0.apk`).
+## التحميل المباشر (APK — جاهز للتثبيت على أندرويد)
+- **[اضغط هنا لتحميل FloatCol3Keyboard-v1.2.0.apk مباشرة](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.2.0.apk)** (4.6 MB — موقّع وجاهز للتثبيت على Android 7.0+)
+- أو من مجلد [`releases/FloatCol3Keyboard-v1.2.0.apk`](releases/FloatCol3Keyboard-v1.2.0.apk)
 
 ## المزايا الرئيسية (v1.2.0)
 - **تصميم عمودي عائم بـ 3 أعمدة في كل صف**:

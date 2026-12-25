@@ -139,12 +139,28 @@ class KeyboardLayoutsTest {
     }
 
     @Test
-    fun tenThemesAndFiveKeyShapesAreUniqueAndResolvable() {
-        assertEquals(10, KeyboardTheme.entries.size)
-        assertEquals(10, KeyboardTheme.entries.map { it.key }.toSet().size)
+    fun seventeenThemesAndFiveKeyShapesAreUniqueAndResolvable() {
+        assertEquals(17, KeyboardTheme.entries.size)
+        assertEquals(17, KeyboardTheme.entries.map { it.key }.toSet().size)
+        val builtInLightCount = KeyboardTheme.entries.count { it != KeyboardTheme.CUSTOM && it.isLight }
+        val builtInDarkCount = KeyboardTheme.entries.count { it != KeyboardTheme.CUSTOM && !it.isLight }
+        assertEquals(8, builtInLightCount)
+        assertEquals(8, builtInDarkCount)
         for (t in KeyboardTheme.entries) {
             assertEquals(t, KeyboardTheme.fromKey(t.key))
         }
+
+        val customLight = com.floatcol3.keyboard.model.KeyboardSettings(
+            theme = KeyboardTheme.CUSTOM,
+            customKeyColor = 0xFFFFFFFF.toInt()
+        ).resolvePalette()
+        assertEquals(0xFF0F172A.toInt(), customLight.keyText)
+
+        val customDark = com.floatcol3.keyboard.model.KeyboardSettings(
+            theme = KeyboardTheme.CUSTOM,
+            customKeyColor = 0xFF111827.toInt()
+        ).resolvePalette()
+        assertEquals(0xFFF8FAFC.toInt(), customDark.keyText)
 
         assertEquals(5, KeyShape.entries.size)
         for (s in KeyShape.entries) {

@@ -19,7 +19,7 @@
     <string name="status_not_active">غير مختار</string>
 
     <string name="test_area_title">جرّب الكيبورد العائم الآن</string>
-    <string name="test_area_hint">اضغط هنا لتجربة الكتابة بالكيبورد العائم ذي الأعمدة الثلاثة…</string>
+    <string name="test_area_hint">اضغط هنا للتجربة — اسحب على المسافة لتحريك المؤشر، واسحب يساراً على الحذف لمسح كلمة كاملة…</string>
 
     <string name="settings_title">المظاهر وتخصيص الكيبورد العائم</string>
     <string name="setting_mode">نمط التصميم العمودي</string>
@@ -29,7 +29,16 @@
     <string name="order_alphabetical">ترتيب أبجدي (ا ب ت …)</string>
     <string name="order_frequency">الأكثر استخداماً بالأعلى (ا ل ي …)</string>
 
-    <string name="setting_theme">مظاهر الكيبورد (10 ثيمات)</string>
+    <string name="setting_themes_light">ثيمات بألوان فاتحة (8)</string>
+    <string name="setting_themes_dark">ثيمات داكنة (8) ومخصّص</string>
+    <string name="theme_light">فاتح زجاجي</string>
+    <string name="theme_paper">أبيض نقي</string>
+    <string name="theme_ocean">أزرق سماوي</string>
+    <string name="theme_cream">كريمي دافئ</string>
+    <string name="theme_mint">نعناعي فاتح</string>
+    <string name="theme_blossom">وردي ناعم</string>
+    <string name="theme_lavender">لافندر فاتح</string>
+    <string name="theme_sand">رملي هادئ</string>
     <string name="theme_slate">رمادي داكن</string>
     <string name="theme_amoled">أسود أموليد</string>
     <string name="theme_midnight">أزرق ليلي</string>
@@ -38,8 +47,12 @@
     <string name="theme_amber">ذهبي دافئ</string>
     <string name="theme_purple">بنفسجي ملكي</string>
     <string name="theme_cyber">نيون سايبربانك</string>
-    <string name="theme_light">فاتح زجاجي</string>
-    <string name="theme_ocean">أزرق سماوي</string>
+    <string name="theme_custom">ألوان مخصّصة…</string>
+    <string name="custom_theme_title">تخصيص ألوان الثيم</string>
+    <string name="custom_panel_label">لون خلفية الكيبورد (#RRGGBB)</string>
+    <string name="custom_key_label">لون الأزرار (#RRGGBB)</string>
+    <string name="custom_accent_label">لون التمييز وزر Enter (#RRGGBB)</string>
+    <string name="custom_theme_saved">تم تطبيق الألوان المخصّصة</string>
 
     <string name="setting_key_shape">شكل وتصميم الأزرار</string>
     <string name="shape_rounded">مستدير</string>
@@ -55,9 +68,24 @@
     <string name="setting_opacity">شفافية الكيبورد العائم</string>
     <string name="setting_long_press_delay">سرعة الضغط المستمر (الحروف الثانوية)</string>
     <string name="setting_haptic">الاهتزاز عند الضغط</string>
+    <string name="setting_haptic_strength">قوة الاهتزاز</string>
+    <string name="setting_sound">صوت النقر عند الكتابة</string>
     <string name="setting_snap">التثبيت المغناطيسي على حواف الشاشة</string>
+
+    <string name="features_title">الميزات الذكية (اختيارية التفعيل)</string>
+    <string name="setting_suggestions">إظهار شريط اقتراحات الكلمات (3 كلمات)</string>
+    <string name="setting_emoji">إظهار زر ولوحة الإيموجي</string>
+    <string name="setting_auto_return_sym">العودة التلقائية للحروف من 123 بعد المسافة</string>
     <string name="setting_reset_pos">إعادة ضبط موقع الكيبورد</string>
     <string name="pos_reset_done">تمت إعادة ضبط موقع الكيبورد العائم</string>
+
+    <string name="backup_title">النسخ الاحتياطي والاستعادة (JSON)</string>
+    <string name="backup_desc">صدّر تخصيصات الأزرار والحروف الثانوية والثيمات كملف احتياطي أو استعدها في أي وقت</string>
+    <string name="btn_export">تصدير JSON</string>
+    <string name="btn_import">استيراد JSON</string>
+    <string name="export_done">تم تصدير النسخة الاحتياطية بنجاح</string>
+    <string name="import_done">تمت استعادة النسخة الاحتياطية بنجاح</string>
+    <string name="import_failed">تعذّر قراءة ملف النسخة الاحتياطية</string>
 
     <string name="key_editor_title">تغيير الأزرار والحروف الثانوية (الضغط المستمر)</string>
     <string name="key_editor_desc">اضغط على أي زر لتغيير حرفه الأساسي وحروفه الثانوية التي تظهر بالضغط المستمر (تظهر أعلى كل زر)</string>

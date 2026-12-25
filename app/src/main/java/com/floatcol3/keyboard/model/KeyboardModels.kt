@@ -95,9 +95,18 @@ data class KeyboardThemePalette(
     val popupBg: Int
 )
 
-enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
+/**
+ * 16 built-in themes (8 dark + 8 light) plus CUSTOM user-defined palette.
+ */
+enum class KeyboardTheme(
+    val key: String,
+    val isLight: Boolean,
+    val palette: KeyboardThemePalette
+) {
+    // --- Dark Themes (8) ---
     SLATE(
         key = "slate",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "slate",
             panelBg = 0xEE0F172A.toInt(),
@@ -116,6 +125,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     AMOLED(
         key = "amoled",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "amoled",
             panelBg = 0xF5000000.toInt(),
@@ -134,6 +144,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     MIDNIGHT(
         key = "midnight",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "midnight",
             panelBg = 0xEE0B1026.toInt(),
@@ -152,6 +163,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     EMERALD(
         key = "emerald",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "emerald",
             panelBg = 0xEE061A17.toInt(),
@@ -170,6 +182,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     ROSE(
         key = "rose",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "rose",
             panelBg = 0xEE1F0B14.toInt(),
@@ -188,6 +201,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     AMBER(
         key = "amber",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "amber",
             panelBg = 0xEE1C140A.toInt(),
@@ -206,6 +220,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     PURPLE(
         key = "purple",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "purple",
             panelBg = 0xEE150D26.toInt(),
@@ -224,6 +239,7 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
     ),
     CYBER(
         key = "cyber",
+        isLight = false,
         palette = KeyboardThemePalette(
             id = "cyber",
             panelBg = 0xF0090915.toInt(),
@@ -240,11 +256,14 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
             popupBg = 0xFF05050D.toInt()
         )
     ),
+
+    // --- Light Themes (8) ---
     LIGHT(
         key = "light",
+        isLight = true,
         palette = KeyboardThemePalette(
             id = "light",
-            panelBg = 0xF2F8FAFC.toInt(),
+            panelBg = 0xF4F8FAFC.toInt(),
             panelStroke = 0xFFCBD5E1.toInt(),
             headerBg = 0xFFE2E8F0.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
@@ -258,11 +277,31 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
             popupBg = 0xFFFFFFFF.toInt()
         )
     ),
+    PAPER(
+        key = "paper",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "paper",
+            panelBg = 0xF6FFFFFF.toInt(),
+            panelStroke = 0xFFE4E4E7.toInt(),
+            headerBg = 0xFFF4F4F5.toInt(),
+            keyNormalBg = 0xFFFAFAFA.toInt(),
+            keyNormalPressed = 0xFFE4E4E7.toInt(),
+            keySecondaryBg = 0xFFECECEF.toInt(),
+            keyAccentBg = 0xFF18181B.toInt(),
+            keyText = 0xFF18181B.toInt(),
+            keySubText = 0xFF71717A.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFF3F3F46.toInt(),
+            popupBg = 0xFFFFFFFF.toInt()
+        )
+    ),
     OCEAN(
         key = "ocean",
+        isLight = true,
         palette = KeyboardThemePalette(
             id = "ocean",
-            panelBg = 0xF2E0F2FE.toInt(),
+            panelBg = 0xF4E0F2FE.toInt(),
             panelStroke = 0xFF7DD3FC.toInt(),
             headerBg = 0xFFBAE6FD.toInt(),
             keyNormalBg = 0xFFF0F9FF.toInt(),
@@ -274,6 +313,122 @@ enum class KeyboardTheme(val key: String, val palette: KeyboardThemePalette) {
             accentText = 0xFFFFFFFF.toInt(),
             handleColor = 0xFF0284C7.toInt(),
             popupBg = 0xFFF0F9FF.toInt()
+        )
+    ),
+    CREAM(
+        key = "cream",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "cream",
+            panelBg = 0xF4FFFBEB.toInt(),
+            panelStroke = 0xFFFDE68A.toInt(),
+            headerBg = 0xFFFEF3C7.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFFEF3C7.toInt(),
+            keySecondaryBg = 0xFFFEF3C7.toInt(),
+            keyAccentBg = 0xFFD97706.toInt(),
+            keyText = 0xFF451A03.toInt(),
+            keySubText = 0xFFB45309.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFFD97706.toInt(),
+            popupBg = 0xFFFFFBEB.toInt()
+        )
+    ),
+    MINT(
+        key = "mint",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "mint",
+            panelBg = 0xF4ECFDF5.toInt(),
+            panelStroke = 0xFFA7F3D0.toInt(),
+            headerBg = 0xFFD1FAE5.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFD1FAE5.toInt(),
+            keySecondaryBg = 0xFFD1FAE5.toInt(),
+            keyAccentBg = 0xFF059669.toInt(),
+            keyText = 0xFF064E3B.toInt(),
+            keySubText = 0xFF047857.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFF059669.toInt(),
+            popupBg = 0xFFECFDF5.toInt()
+        )
+    ),
+    BLOSSOM(
+        key = "blossom",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "blossom",
+            panelBg = 0xF4FFF1F2.toInt(),
+            panelStroke = 0xFFFECDD3.toInt(),
+            headerBg = 0xFFFFE4E6.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFFFE4E6.toInt(),
+            keySecondaryBg = 0xFFFFE4E6.toInt(),
+            keyAccentBg = 0xFFE11D48.toInt(),
+            keyText = 0xFF4C0519.toInt(),
+            keySubText = 0xFFBE123C.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFFE11D48.toInt(),
+            popupBg = 0xFFFFF1F2.toInt()
+        )
+    ),
+    LAVENDER(
+        key = "lavender",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "lavender",
+            panelBg = 0xF4F5F3FF.toInt(),
+            panelStroke = 0xFFDDD6FE.toInt(),
+            headerBg = 0xFFEDE9FE.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFEDE9FE.toInt(),
+            keySecondaryBg = 0xFFEDE9FE.toInt(),
+            keyAccentBg = 0xFF7C3AED.toInt(),
+            keyText = 0xFF2E1065.toInt(),
+            keySubText = 0xFF6D28D9.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFF7C3AED.toInt(),
+            popupBg = 0xFFF5F3FF.toInt()
+        )
+    ),
+    SAND(
+        key = "sand",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "sand",
+            panelBg = 0xF4FAF5F0.toInt(),
+            panelStroke = 0xFFE7D5C5.toInt(),
+            headerBg = 0xFFF0E4D8.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFE7D5C5.toInt(),
+            keySecondaryBg = 0xFFF0E4D8.toInt(),
+            keyAccentBg = 0xFFC2410C.toInt(),
+            keyText = 0xFF431407.toInt(),
+            keySubText = 0xFF9A3412.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFFC2410C.toInt(),
+            popupBg = 0xFFFAF5F0.toInt()
+        )
+    ),
+
+    // --- Custom User Palette ---
+    CUSTOM(
+        key = "custom",
+        isLight = true,
+        palette = KeyboardThemePalette(
+            id = "custom",
+            panelBg = 0xF4F8FAFC.toInt(),
+            panelStroke = 0xFFCBD5E1.toInt(),
+            headerBg = 0xFFE2E8F0.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFE2E8F0.toInt(),
+            keySecondaryBg = 0xFFE2E8F0.toInt(),
+            keyAccentBg = 0xFF0284C7.toInt(),
+            keyText = 0xFF0F172A.toInt(),
+            keySubText = 0xFF64748B.toInt(),
+            accentText = 0xFFFFFFFF.toInt(),
+            handleColor = 0xFF0284C7.toInt(),
+            popupBg = 0xFFFFFFFF.toInt()
         )
     );
 
@@ -296,8 +451,64 @@ data class KeyboardSettings(
     val opacityPercent: Int = 95,
     val longPressDelayMs: Int = 350,
     val hapticEnabled: Boolean = true,
+    val hapticStrength: Int = 50,
+    val soundEnabled: Boolean = false,
     val snapToEdges: Boolean = true,
+    val emojiEnabled: Boolean = true,
+    val suggestionsEnabled: Boolean = true,
+    val autoReturnFromSymbols: Boolean = true,
+    val customPanelColor: Int = 0xFFF8FAFC.toInt(),
+    val customKeyColor: Int = 0xFFFFFFFF.toInt(),
+    val customAccentColor: Int = 0xFF0284C7.toInt(),
     val posX: Float = -1f,
     val posY: Float = -1f,
     val customKeys: Map<String, CustomKeyOverride> = emptyMap()
-)
+) {
+    fun resolvePalette(): KeyboardThemePalette {
+        if (theme != KeyboardTheme.CUSTOM) return theme.palette
+        val panel = (0xF2 shl 24) or (customPanelColor and 0x00FFFFFF)
+        val keyBg = (0xFF shl 24) or (customKeyColor and 0x00FFFFFF)
+        val accent = (0xFF shl 24) or (customAccentColor and 0x00FFFFFF)
+        val isKeyLight = isColorLight(keyBg)
+        val isAccentLight = isColorLight(accent)
+        val keyText = if (isKeyLight) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt()
+        val subText = if (isKeyLight) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
+        val accentText = if (isAccentLight) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+        val secBg = shadeColor(keyBg, if (isKeyLight) 0.90f else 1.18f)
+        val pressedBg = shadeColor(keyBg, if (isKeyLight) 0.84f else 1.30f)
+        val stroke = shadeColor(panel, if (isColorLight(panel)) 0.82f else 1.35f)
+        return KeyboardThemePalette(
+            id = "custom",
+            panelBg = panel,
+            panelStroke = stroke,
+            headerBg = secBg,
+            keyNormalBg = keyBg,
+            keyNormalPressed = pressedBg,
+            keySecondaryBg = secBg,
+            keyAccentBg = accent,
+            keyText = keyText,
+            keySubText = subText,
+            accentText = accentText,
+            handleColor = accent,
+            popupBg = panel
+        )
+    }
+
+    companion object {
+        fun isColorLight(argb: Int): Boolean {
+            val r = (argb shr 16) and 0xFF
+            val g = (argb shr 8) and 0xFF
+            val b = argb and 0xFF
+            val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
+            return luminance >= 145.0
+        }
+
+        private fun shadeColor(argb: Int, factor: Float): Int {
+            val a = (argb ushr 24) and 0xFF
+            val r = (((argb shr 16) and 0xFF) * factor).toInt().coerceIn(0, 255)
+            val g = (((argb shr 8) and 0xFF) * factor).toInt().coerceIn(0, 255)
+            val b = ((argb and 0xFF) * factor).toInt().coerceIn(0, 255)
+            return (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
+}

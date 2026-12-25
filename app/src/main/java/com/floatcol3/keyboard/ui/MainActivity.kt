@@ -2,6 +2,7 @@ package com.floatcol3.keyboard.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -18,8 +19,11 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.floatcol3.keyboard.R
 import com.floatcol3.keyboard.data.KeyboardPreferences
 import com.floatcol3.keyboard.databinding.ActivityMainBinding
@@ -45,22 +49,71 @@ class MainActivity : AppCompatActivity() {
 
     private var editorLang: KeyboardLanguage = KeyboardLanguage.ARABIC
     private var editorSymbols: Boolean = false
+    private var updatingThemeChips: Boolean = false
+
+    private val exportBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri == null) return@registerForActivityResult
+            runCatching {
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(preferences.exportBackupJson().toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(this, R.string.export_done, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val importBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val ok = runCatching {
+                val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                preferences.importBackupJson(raw)
+            }.getOrDefault(false)
+            if (ok) {
+                Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
+                syncUiFromPreferences()
+            } else {
+                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        applyEdgeToEdgeInsets()
+
         preferences = KeyboardPreferences(this)
         setupButtons()
-        bindSettings()
-        setupKeyEditor()
+        setupListeners()
+        syncUiFromPreferences()
     }
 
     override fun onResume() {
         super.onResume()
         refreshImeStatus()
-        renderKeyEditorGrid()
+        syncUiFromPreferences()
+    }
+
+    /**
+     * Fixes Android 15+ edge-to-edge overlap by applying system status/navigation bar insets
+     * cleanly to the scrollable content container.
+     */
+    private fun applyEdgeToEdgeInsets() {
+        val basePadding = dp(20)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootScroll) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            binding.contentContainer.setPadding(
+                basePadding + bars.left,
+                basePadding + bars.top,
+                basePadding + bars.right,
+                basePadding + bars.bottom
+            )
+            insets
+        }
     }
 
     private fun setupButtons() {
@@ -83,27 +136,66 @@ class MainActivity : AppCompatActivity() {
             renderKeyEditorGrid()
             Toast.makeText(this, R.string.editor_reset_all_done, Toast.LENGTH_SHORT).show()
         }
+
+        binding.btnExportBackup.setOnClickListener {
+            exportBackupLauncher.launch("floatcol3-backup.json")
+        }
+
+        binding.btnImportBackup.setOnClickListener {
+            importBackupLauncher.launch(arrayOf("application/json", "text/*"))
+        }
     }
 
-    private fun bindSettings() {
-        val current = preferences.load()
-
-        // 10 Themes
-        val themeChipId = when (current.theme) {
-            KeyboardTheme.SLATE -> R.id.chipSlate
-            KeyboardTheme.AMOLED -> R.id.chipAmoled
-            KeyboardTheme.MIDNIGHT -> R.id.chipMidnight
-            KeyboardTheme.EMERALD -> R.id.chipEmerald
-            KeyboardTheme.ROSE -> R.id.chipRose
-            KeyboardTheme.AMBER -> R.id.chipAmber
-            KeyboardTheme.PURPLE -> R.id.chipPurple
-            KeyboardTheme.CYBER -> R.id.chipCyber
-            KeyboardTheme.LIGHT -> R.id.chipLight
-            KeyboardTheme.OCEAN -> R.id.chipOcean
+    private fun setupListeners() {
+        // Optional Smart Features
+        binding.swSuggestions.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveSuggestionsEnabled(isChecked)
         }
-        binding.cgTheme.check(themeChipId)
-        binding.cgTheme.setOnCheckedStateChangeListener { _, checkedIds ->
-            val theme = when (checkedIds.firstOrNull()) {
+        binding.swEmoji.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveEmojiEnabled(isChecked)
+        }
+        binding.swAutoReturnSym.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveAutoReturnFromSymbols(isChecked)
+        }
+        binding.swSound.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveSoundEnabled(isChecked)
+        }
+
+        // Light Theme Group
+        binding.cgLightThemes.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (updatingThemeChips) return@setOnCheckedStateChangeListener
+            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val theme = when (id) {
+                R.id.chipPaper -> KeyboardTheme.PAPER
+                R.id.chipOcean -> KeyboardTheme.OCEAN
+                R.id.chipCream -> KeyboardTheme.CREAM
+                R.id.chipMint -> KeyboardTheme.MINT
+                R.id.chipBlossom -> KeyboardTheme.BLOSSOM
+                R.id.chipLavender -> KeyboardTheme.LAVENDER
+                R.id.chipSand -> KeyboardTheme.SAND
+                else -> KeyboardTheme.LIGHT
+            }
+            updatingThemeChips = true
+            binding.cgDarkThemes.clearCheck()
+            updatingThemeChips = false
+            preferences.saveTheme(theme)
+            renderKeyEditorGrid()
+        }
+
+        // Dark + Custom Theme Group
+        binding.cgDarkThemes.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (updatingThemeChips) return@setOnCheckedStateChangeListener
+            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            if (id == R.id.chipCustom) {
+                updatingThemeChips = true
+                binding.cgLightThemes.clearCheck()
+                updatingThemeChips = false
+                preferences.saveTheme(KeyboardTheme.CUSTOM)
+                renderKeyEditorGrid()
+                showCustomThemeDialog()
+                return@setOnCheckedStateChangeListener
+            }
+            val theme = when (id) {
                 R.id.chipAmoled -> KeyboardTheme.AMOLED
                 R.id.chipMidnight -> KeyboardTheme.MIDNIGHT
                 R.id.chipEmerald -> KeyboardTheme.EMERALD
@@ -111,23 +203,16 @@ class MainActivity : AppCompatActivity() {
                 R.id.chipAmber -> KeyboardTheme.AMBER
                 R.id.chipPurple -> KeyboardTheme.PURPLE
                 R.id.chipCyber -> KeyboardTheme.CYBER
-                R.id.chipLight -> KeyboardTheme.LIGHT
-                R.id.chipOcean -> KeyboardTheme.OCEAN
                 else -> KeyboardTheme.SLATE
             }
+            updatingThemeChips = true
+            binding.cgLightThemes.clearCheck()
+            updatingThemeChips = false
             preferences.saveTheme(theme)
             renderKeyEditorGrid()
         }
 
         // 5 Key Shapes
-        val shapeChipId = when (current.keyShape) {
-            KeyShape.ROUNDED -> R.id.chipShapeRounded
-            KeyShape.PILL -> R.id.chipShapePill
-            KeyShape.SHARP -> R.id.chipShapeSharp
-            KeyShape.OUTLINED -> R.id.chipShapeOutlined
-            KeyShape.TACTILE_3D -> R.id.chipShape3D
-        }
-        binding.cgKeyShape.check(shapeChipId)
         binding.cgKeyShape.setOnCheckedStateChangeListener { _, checkedIds ->
             val shape = when (checkedIds.firstOrNull()) {
                 R.id.chipShapePill -> KeyShape.PILL
@@ -141,58 +226,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Layout Mode
-        if (current.layoutMode == LayoutMode.DIRECT_3COL) {
-            binding.rbDirectMode.isChecked = true
-        } else {
-            binding.rbCompactMode.isChecked = true
-        }
         binding.rgLayoutMode.setOnCheckedChangeListener { _, checkedId ->
-            val mode = if (checkedId == R.id.rbCompactMode) {
-                LayoutMode.COMPACT_3X4
-            } else {
-                LayoutMode.DIRECT_3COL
-            }
+            val mode = if (checkedId == R.id.rbCompactMode) LayoutMode.COMPACT_3X4 else LayoutMode.DIRECT_3COL
             preferences.saveLayoutMode(mode)
             renderKeyEditorGrid()
         }
 
         // Arabic Letter Order
-        if (current.arabicOrder == ArabicOrder.FREQUENCY) {
-            binding.rbOrderFreq.isChecked = true
-        } else {
-            binding.rbOrderAlpha.isChecked = true
-        }
         binding.rgArabicOrder.setOnCheckedChangeListener { _, checkedId ->
-            val order = if (checkedId == R.id.rbOrderFreq) {
-                ArabicOrder.FREQUENCY
-            } else {
-                ArabicOrder.ALPHABETICAL
-            }
+            val order = if (checkedId == R.id.rbOrderFreq) ArabicOrder.FREQUENCY else ArabicOrder.ALPHABETICAL
             preferences.saveArabicOrder(order)
             renderKeyEditorGrid()
         }
 
-        // Column Width (156dp .. 248dp -> SeekBar 0..92)
-        binding.sbWidth.progress = (current.widthDp - MIN_WIDTH_DP).coerceIn(0, 92)
-        binding.tvWidthValue.text = "${current.widthDp} dp"
+        // Sliders
         binding.sbWidth.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val widthDp = MIN_WIDTH_DP + progress
             binding.tvWidthValue.text = "$widthDp dp"
             if (fromUser) preferences.saveWidthDp(widthDp)
         })
-
-        // Key Height (28dp .. 46dp -> SeekBar 0..18)
-        binding.sbKeyHeight.progress = (current.keyHeightDp - MIN_KEY_HEIGHT_DP).coerceIn(0, 18)
-        binding.tvKeyHeightValue.text = "${current.keyHeightDp} dp"
         binding.sbKeyHeight.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val h = MIN_KEY_HEIGHT_DP + progress
             binding.tvKeyHeightValue.text = "$h dp"
             if (fromUser) preferences.saveKeyHeightDp(h)
         })
-
-        // Key Font Size (12sp .. 22sp -> SeekBar 0..10)
-        binding.sbKeyFont.progress = (current.keyTextSizeSp - MIN_KEY_FONT_SP).coerceIn(0, 10)
-        binding.tvKeyFontValue.text = "${current.keyTextSizeSp} sp"
         binding.sbKeyFont.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val sp = MIN_KEY_FONT_SP + progress
             binding.tvKeyFontValue.text = "$sp sp"
@@ -201,44 +258,35 @@ class MainActivity : AppCompatActivity() {
                 renderKeyEditorGrid()
             }
         })
-
-        // Opacity (60% .. 100% -> SeekBar 0..40)
-        binding.sbOpacity.progress = (current.opacityPercent - MIN_OPACITY).coerceIn(0, 40)
-        binding.tvOpacityValue.text = "${current.opacityPercent}%"
         binding.sbOpacity.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val opacity = MIN_OPACITY + progress
             binding.tvOpacityValue.text = "$opacity%"
             if (fromUser) preferences.saveOpacityPercent(opacity)
         })
-
-        // Long-Press Delay (200ms .. 650ms -> SeekBar 0..45 in 10ms steps)
-        binding.sbLongPress.progress = ((current.longPressDelayMs - MIN_LONG_PRESS_MS) / 10).coerceIn(0, 45)
-        binding.tvLongPressValue.text = "${current.longPressDelayMs} ms"
         binding.sbLongPress.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val delayMs = MIN_LONG_PRESS_MS + progress * 10
             binding.tvLongPressValue.text = "$delayMs ms"
             if (fromUser) preferences.saveLongPressDelayMs(delayMs)
         })
+        binding.sbHapticStrength.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
+            val strength = MIN_HAPTIC_STRENGTH + progress
+            binding.tvHapticStrengthValue.text = "$strength%"
+            if (fromUser) preferences.saveHapticStrength(strength)
+        })
 
         // Switches
-        binding.swBoldKeys.isChecked = current.boldKeys
         binding.swBoldKeys.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveBoldKeys(isChecked)
             renderKeyEditorGrid()
         }
-
-        binding.swHaptic.isChecked = current.hapticEnabled
         binding.swHaptic.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveHapticEnabled(isChecked)
         }
-
-        binding.swSnap.isChecked = current.snapToEdges
         binding.swSnap.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveSnapToEdges(isChecked)
         }
-    }
 
-    private fun setupKeyEditor() {
+        // Key Editor Tabs
         binding.cgEditorPage.setOnCheckedStateChangeListener { _, checkedIds ->
             when (checkedIds.firstOrNull()) {
                 R.id.chipEditEn -> {
@@ -255,12 +303,146 @@ class MainActivity : AppCompatActivity() {
             }
             renderKeyEditorGrid()
         }
+    }
+
+    private fun syncUiFromPreferences() {
+        val current = preferences.load()
+
+        binding.swSuggestions.isChecked = current.suggestionsEnabled
+        binding.swEmoji.isChecked = current.emojiEnabled
+        binding.swAutoReturnSym.isChecked = current.autoReturnFromSymbols
+        binding.swSound.isChecked = current.soundEnabled
+
+        // Themes
+        updatingThemeChips = true
+        binding.cgLightThemes.clearCheck()
+        binding.cgDarkThemes.clearCheck()
+        when (current.theme) {
+            KeyboardTheme.LIGHT -> binding.cgLightThemes.check(R.id.chipLight)
+            KeyboardTheme.PAPER -> binding.cgLightThemes.check(R.id.chipPaper)
+            KeyboardTheme.OCEAN -> binding.cgLightThemes.check(R.id.chipOcean)
+            KeyboardTheme.CREAM -> binding.cgLightThemes.check(R.id.chipCream)
+            KeyboardTheme.MINT -> binding.cgLightThemes.check(R.id.chipMint)
+            KeyboardTheme.BLOSSOM -> binding.cgLightThemes.check(R.id.chipBlossom)
+            KeyboardTheme.LAVENDER -> binding.cgLightThemes.check(R.id.chipLavender)
+            KeyboardTheme.SAND -> binding.cgLightThemes.check(R.id.chipSand)
+            KeyboardTheme.SLATE -> binding.cgDarkThemes.check(R.id.chipSlate)
+            KeyboardTheme.AMOLED -> binding.cgDarkThemes.check(R.id.chipAmoled)
+            KeyboardTheme.MIDNIGHT -> binding.cgDarkThemes.check(R.id.chipMidnight)
+            KeyboardTheme.EMERALD -> binding.cgDarkThemes.check(R.id.chipEmerald)
+            KeyboardTheme.ROSE -> binding.cgDarkThemes.check(R.id.chipRose)
+            KeyboardTheme.AMBER -> binding.cgDarkThemes.check(R.id.chipAmber)
+            KeyboardTheme.PURPLE -> binding.cgDarkThemes.check(R.id.chipPurple)
+            KeyboardTheme.CYBER -> binding.cgDarkThemes.check(R.id.chipCyber)
+            KeyboardTheme.CUSTOM -> binding.cgDarkThemes.check(R.id.chipCustom)
+        }
+        updatingThemeChips = false
+
+        val shapeChipId = when (current.keyShape) {
+            KeyShape.ROUNDED -> R.id.chipShapeRounded
+            KeyShape.PILL -> R.id.chipShapePill
+            KeyShape.SHARP -> R.id.chipShapeSharp
+            KeyShape.OUTLINED -> R.id.chipShapeOutlined
+            KeyShape.TACTILE_3D -> R.id.chipShape3D
+        }
+        binding.cgKeyShape.check(shapeChipId)
+
+        if (current.layoutMode == LayoutMode.DIRECT_3COL) binding.rbDirectMode.isChecked = true
+        else binding.rbCompactMode.isChecked = true
+
+        if (current.arabicOrder == ArabicOrder.FREQUENCY) binding.rbOrderFreq.isChecked = true
+        else binding.rbOrderAlpha.isChecked = true
+
+        binding.sbWidth.progress = (current.widthDp - MIN_WIDTH_DP).coerceIn(0, 92)
+        binding.tvWidthValue.text = "${current.widthDp} dp"
+
+        binding.sbKeyHeight.progress = (current.keyHeightDp - MIN_KEY_HEIGHT_DP).coerceIn(0, 18)
+        binding.tvKeyHeightValue.text = "${current.keyHeightDp} dp"
+
+        binding.sbKeyFont.progress = (current.keyTextSizeSp - MIN_KEY_FONT_SP).coerceIn(0, 10)
+        binding.tvKeyFontValue.text = "${current.keyTextSizeSp} sp"
+
+        binding.sbOpacity.progress = (current.opacityPercent - MIN_OPACITY).coerceIn(0, 40)
+        binding.tvOpacityValue.text = "${current.opacityPercent}%"
+
+        binding.sbLongPress.progress = ((current.longPressDelayMs - MIN_LONG_PRESS_MS) / 10).coerceIn(0, 45)
+        binding.tvLongPressValue.text = "${current.longPressDelayMs} ms"
+
+        binding.sbHapticStrength.progress = (current.hapticStrength - MIN_HAPTIC_STRENGTH).coerceIn(0, 90)
+        binding.tvHapticStrengthValue.text = "${current.hapticStrength}%"
+
+        binding.swBoldKeys.isChecked = current.boldKeys
+        binding.swHaptic.isChecked = current.hapticEnabled
+        binding.swSnap.isChecked = current.snapToEdges
+
         renderKeyEditorGrid()
+    }
+
+    private fun showCustomThemeDialog() {
+        val current = preferences.load()
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(8))
+        }
+        scroll.addView(root)
+
+        fun toHex(c: Int): String = String.format("#%06X", 0xFFFFFF and c)
+
+        val etPanel = EditText(this).apply { setText(toHex(current.customPanelColor)) }
+        val etKey = EditText(this).apply { setText(toHex(current.customKeyColor)) }
+        val etAccent = EditText(this).apply { setText(toHex(current.customAccentColor)) }
+
+        fun addField(labelRes: Int, edit: EditText, swatches: List<String>) {
+            val tv = TextView(this).apply {
+                text = getString(labelRes)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_primary))
+                textSize = 12.5f
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            root.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            root.addView(edit)
+
+            val hsv = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+            swatches.forEach { hex ->
+                val dot = View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor(hex))
+                        setStroke(dp(1), Color.GRAY)
+                    }
+                    setOnClickListener { edit.setText(hex) }
+                }
+                row.addView(dot, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(8) })
+            }
+            hsv.addView(row)
+            root.addView(hsv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(6) })
+        }
+
+        addField(R.string.custom_panel_label, etPanel, listOf("#F8FAFC", "#FFFBEB", "#ECFDF5", "#FFF1F2", "#F5F3FF", "#0F172A", "#000000"))
+        addField(R.string.custom_key_label, etKey, listOf("#FFFFFF", "#F1F5F9", "#FEF3C7", "#D1FAE5", "#FFE4E6", "#1E293B", "#18181B"))
+        addField(R.string.custom_accent_label, etAccent, listOf("#0284C7", "#059669", "#E11D48", "#D97706", "#7C3AED", "#06B6D4", "#18181B"))
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.custom_theme_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.editor_save) { _, _ ->
+                val p = runCatching { Color.parseColor(etPanel.text.toString().trim()) }.getOrDefault(current.customPanelColor)
+                val k = runCatching { Color.parseColor(etKey.text.toString().trim()) }.getOrDefault(current.customKeyColor)
+                val a = runCatching { Color.parseColor(etAccent.text.toString().trim()) }.getOrDefault(current.customAccentColor)
+                preferences.saveCustomColors(p, k, a)
+                preferences.saveTheme(KeyboardTheme.CUSTOM)
+                renderKeyEditorGrid()
+                Toast.makeText(this, R.string.custom_theme_saved, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.editor_cancel, null)
+            .show()
     }
 
     private fun renderKeyEditorGrid() {
         val settings = preferences.load()
-        val palette = settings.theme.palette
+        val palette = settings.resolvePalette()
         val grid = binding.llKeyEditorGrid
         grid.removeAllViews()
 
@@ -278,7 +460,7 @@ class MainActivity : AppCompatActivity() {
             shiftState = ShiftState.OFF,
             arabicOrder = settings.arabicOrder,
             customKeys = settings.customKeys
-        ).dropLast(1) // Exclude fixed bottom action row from remapping
+        ).dropLast(1)
 
         val radius = when (settings.keyShape) {
             KeyShape.PILL -> dp(20).toFloat()
@@ -336,11 +518,9 @@ class MainActivity : AppCompatActivity() {
                     ).apply { topMargin = dp(6) }
                 )
 
-                // Show secondary long-press characters preview in top corner of every editable key
                 if (isEditable) {
                     val secondaryPreview = when {
-                        keySpec.longPressVariants.isNotEmpty() ->
-                            keySpec.longPressVariants.take(3).joinToString("")
+                        keySpec.longPressVariants.isNotEmpty() -> keySpec.longPressVariants.take(3).joinToString("")
                         else -> "+"
                     }
                     val secondaryLabel = TextView(this).apply {
@@ -370,10 +550,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Rich visual dialog for editing BOTH the primary key character AND its secondary
-     * (long-press) characters using interactive removable chips + quick-add presets.
-     */
     private fun showEditKeyDialog(keySpec: KeySpec) {
         val secondaryList = keySpec.longPressVariants.toMutableList()
 
@@ -384,7 +560,6 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(root)
 
-        // 1. Primary Key Section
         val primaryTitle = TextView(this).apply {
             text = getString(R.string.editor_primary_section)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_primary))
@@ -399,7 +574,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(primaryTitle)
         root.addView(etLabel)
 
-        // 2. Secondary Characters Section Header + Clear Button
         val secondaryHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -421,13 +595,9 @@ class MainActivity : AppCompatActivity() {
         secondaryHeader.addView(btnClearSec)
         root.addView(
             secondaryHeader,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(14) }
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
         )
 
-        // Live Chips Container for Secondary Characters
         val emptyHint = TextView(this).apply {
             text = getString(R.string.editor_secondary_empty)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_muted))
@@ -465,13 +635,9 @@ class MainActivity : AppCompatActivity() {
         root.addView(emptyHint)
         root.addView(
             secondaryChipGroup,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4) }
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
         )
 
-        // Add Custom Secondary Row
         val addRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -488,50 +654,26 @@ class MainActivity : AppCompatActivity() {
                     .split(Regex("[\\s,،]+"))
                     .filter { it.isNotEmpty() }
                 if (tokens.isNotEmpty()) {
-                    tokens.forEach { token ->
-                        if (token !in secondaryList) secondaryList.add(token)
-                    }
+                    tokens.forEach { token -> if (token !in secondaryList) secondaryList.add(token) }
                     etAddSec.setText("")
                     rebuildSecondaryChips()
                 }
             }
         }
         addRow.addView(etAddSec, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addRow.addView(
-            btnAddSec,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(8) }
-        )
-        root.addView(
-            addRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        )
+        addRow.addView(btnAddSec, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        root.addView(addRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
-        // Quick-Add Preset Bars (Arabic Diacritics, Hamza/Punctuation, Emojis)
         fun addQuickRow(titleRes: Int, items: List<String>) {
             val tv = TextView(this).apply {
                 text = getString(titleRes)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_muted))
                 textSize = 11.5f
             }
-            root.addView(
-                tv,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(10); bottomMargin = dp(4) }
-            )
+            root.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10); bottomMargin = dp(4) })
 
             val hsv = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
             items.forEach { item ->
                 val chip = Chip(this).apply {
                     text = item
@@ -542,13 +684,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                row.addView(
-                    chip,
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(4) }
-                )
+                row.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(4) })
             }
             hsv.addView(row)
             root.addView(hsv)
@@ -564,11 +700,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("${getString(R.string.editor_dialog_title)}: ${keySpec.label}")
             .setView(scroll)
             .setPositiveButton(R.string.editor_save) { _, _ ->
-                // Also append anything left un-added in the input box
-                val pending = etAddSec.text.toString()
-                    .trim()
-                    .split(Regex("[\\s,،]+"))
-                    .filter { it.isNotEmpty() }
+                val pending = etAddSec.text.toString().trim().split(Regex("[\\s,،]+")).filter { it.isNotEmpty() }
                 pending.forEach { if (it !in secondaryList) secondaryList.add(it) }
 
                 val newLabel = etLabel.text.toString().trim().ifEmpty { keySpec.label }
@@ -597,14 +729,10 @@ class MainActivity : AppCompatActivity() {
         val isActive = defaultIme.startsWith("$packageName/")
 
         binding.tvEnableStatus.setText(if (isEnabled) R.string.status_enabled else R.string.status_not_enabled)
-        binding.tvEnableStatus.setTextColor(
-            ContextCompat.getColor(this, if (isEnabled) R.color.status_ok else R.color.status_warn)
-        )
+        binding.tvEnableStatus.setTextColor(ContextCompat.getColor(this, if (isEnabled) R.color.status_ok else R.color.status_warn))
 
         binding.tvActiveStatus.setText(if (isActive) R.string.status_active else R.string.status_not_active)
-        binding.tvActiveStatus.setTextColor(
-            ContextCompat.getColor(this, if (isActive) R.color.status_ok else R.color.status_warn)
-        )
+        binding.tvActiveStatus.setTextColor(ContextCompat.getColor(this, if (isActive) R.color.status_ok else R.color.status_warn))
     }
 
     private fun simpleSeekListener(onChange: (Int, Boolean) -> Unit) =
@@ -629,5 +757,6 @@ class MainActivity : AppCompatActivity() {
         private const val MIN_KEY_FONT_SP = 12
         private const val MIN_OPACITY = 60
         private const val MIN_LONG_PRESS_MS = 200
+        private const val MIN_HAPTIC_STRENGTH = 10
     }
 }

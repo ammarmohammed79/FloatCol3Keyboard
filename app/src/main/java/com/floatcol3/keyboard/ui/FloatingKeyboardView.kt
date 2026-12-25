@@ -10,12 +10,14 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -25,10 +27,13 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.floatcol3.keyboard.R
+import com.floatcol3.keyboard.engine.ClipboardStore
 import com.floatcol3.keyboard.engine.FloatingPositioner
+import com.floatcol3.keyboard.model.EmojiCatalog
 import com.floatcol3.keyboard.model.EnterIconType
 import com.floatcol3.keyboard.model.KeyAction
 import com.floatcol3.keyboard.model.KeyShape
@@ -43,9 +48,13 @@ import com.floatcol3.keyboard.model.ShiftState
 import kotlin.math.abs
 
 /**
- * Draggable, floating, vertical 3-column keyboard view rendered inside a transparent
- * full-screen overlay container. Touches outside the active floating card pass through
- * to the app underneath via InputMethodService.onComputeInsets.
+ * Draggable, resizable, floating vertical 3-column keyboard view rendered inside a
+ * transparent full-screen overlay container. Supports:
+ * - Direct 3xN and Compact 3x4 modes
+ * - Optional 3-word suggestions strip & 3-column Emoji drawer
+ * - Smart Clipboard drawer with pinned snippets
+ * - Spacebar cursor-swipe & Backspace swipe-left word-delete gestures
+ * - Live bottom-corner resize grip
  */
 class FloatingKeyboardView(
     context: Context,
@@ -57,13 +66,25 @@ class FloatingKeyboardView(
         fun onVariantSelected(text: String)
         fun onLanguageToggled(newLanguage: KeyboardLanguage)
         fun onLayoutModeToggled(newMode: LayoutMode)
+        fun onSuggestionClicked(word: String)
+        fun onMoveCursor(delta: Int)
+        fun onDeleteWord()
+        fun onEmojiSelected(emoji: String)
+        fun onPasteClip(text: String)
+        fun onTogglePinClip(id: String)
+        fun onDeleteClip(id: String)
+        fun onClearUnpinnedClips()
         fun onPositionSaved(x: Float, y: Float)
+        fun onSizeSaved(widthDp: Int, keyHeightDp: Int)
         fun onRequestHide()
         fun onTouchableBoundsChanged()
     }
 
+    private enum class ActiveDrawer { KEYS, EMOJI, CLIPBOARD }
+
     private val handler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     private var settings: KeyboardSettings = KeyboardSettings()
     private var symbolsActive: Boolean = false
@@ -71,22 +92,39 @@ class FloatingKeyboardView(
     private var enterIconType: EnterIconType = EnterIconType.RETURN
     private var isCollapsed: Boolean = false
     private var hasPositionedOnce: Boolean = false
+    private var activeDrawer: ActiveDrawer = ActiveDrawer.KEYS
+    private var selectedEmojiCategory: Int = 0
+    private var suggestions: List<String> = emptyList()
+    private var recentEmojis: List<String> = emptyList()
+    private var clipItems: List<ClipboardStore.ClipItem> = emptyList()
 
     private val floatingPanel: LinearLayout
     private val headerBar: LinearLayout
+    private val suggestionsBar: LinearLayout
     private val modeBar: LinearLayout
     private val keysContainer: LinearLayout
+    private val emojiPanel: LinearLayout
+    private val clipboardPanel: LinearLayout
+    private val footerResizeRow: FrameLayout
     private val collapsedPill: TextView
     private val popupOverlay: LinearLayout
+    private val flashBadge: TextView
+
+    private lateinit var collapseBtn: TextView
+    private lateinit var clipboardBtn: ImageView
+    private lateinit var emojiBtn: ImageView
+    private lateinit var closeBtn: TextView
+    private lateinit var gripIndicator: View
+    private lateinit var resizeIcon: ImageView
 
     private lateinit var langChipContainer: FrameLayout
     private lateinit var langGlobeIcon: ImageView
     private lateinit var langBadgeText: TextView
     private lateinit var modeChip: TextView
     private lateinit var symChip: TextView
-    private lateinit var gripIndicator: View
 
     private var backspaceRepeatRunnable: Runnable? = null
+    private var flashHideRunnable: Runnable? = null
 
     init {
         layoutDirection = LAYOUT_DIRECTION_LTR
@@ -99,17 +137,33 @@ class FloatingKeyboardView(
             orientation = LinearLayout.VERTICAL
             layoutDirection = LAYOUT_DIRECTION_LTR
             elevation = dp(12).toFloat()
-            setPadding(dp(6), dp(6), dp(6), dp(8))
+            setPadding(dp(6), dp(6), dp(6), dp(4))
             isClickable = true
             isFocusable = false
         }
 
         headerBar = buildHeaderBar()
+        suggestionsBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+        }
         modeBar = buildModeBar()
         keysContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LAYOUT_DIRECTION_LTR
         }
+        emojiPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+        }
+        clipboardPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+        }
+        footerResizeRow = buildResizeFooter()
 
         floatingPanel.addView(
             headerBar,
@@ -117,6 +171,15 @@ class FloatingKeyboardView(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
+        )
+        floatingPanel.addView(
+            suggestionsBar,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(28)
+            ).apply {
+                topMargin = dp(4)
+            }
         )
         floatingPanel.addView(
             modeBar,
@@ -134,6 +197,27 @@ class FloatingKeyboardView(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
+        )
+        floatingPanel.addView(
+            emojiPanel,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        floatingPanel.addView(
+            clipboardPanel,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        floatingPanel.addView(
+            footerResizeRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(16)
+            ).apply { topMargin = dp(2) }
         )
 
         addView(
@@ -171,6 +255,20 @@ class FloatingKeyboardView(
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
         )
 
+        // 4. Visual feedback pill for single secondary character long-press commit
+        flashBadge = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            elevation = dp(18).toFloat()
+            visibility = View.GONE
+        }
+        addView(
+            flashBadge,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        )
+
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (!hasPositionedOnce && width > 0 && height > 0 && floatingPanel.width > 0) {
                 hasPositionedOnce = true
@@ -187,6 +285,10 @@ class FloatingKeyboardView(
         val posReset = newSettings.posX < 0f && newSettings.posY < 0f &&
             (settings.posX >= 0f || settings.posY >= 0f)
         settings = newSettings
+
+        if (!newSettings.emojiEnabled && activeDrawer == ActiveDrawer.EMOJI) {
+            activeDrawer = ActiveDrawer.KEYS
+        }
 
         if (prevWidth != newSettings.widthDp) {
             floatingPanel.layoutParams = (floatingPanel.layoutParams as LayoutParams).apply {
@@ -208,6 +310,25 @@ class FloatingKeyboardView(
         }
     }
 
+    fun setSuggestions(words: List<String>) {
+        suggestions = words.take(3)
+        rebuildSuggestionsBar()
+    }
+
+    fun setClipboardItems(items: List<ClipboardStore.ClipItem>) {
+        clipItems = items
+        if (activeDrawer == ActiveDrawer.CLIPBOARD) {
+            rebuildClipboardPanel()
+        }
+    }
+
+    fun setRecentEmojis(emojis: List<String>) {
+        recentEmojis = emojis
+        if (activeDrawer == ActiveDrawer.EMOJI) {
+            rebuildEmojiPanel()
+        }
+    }
+
     fun setShiftState(state: ShiftState) {
         if (shiftState != state) {
             shiftState = state
@@ -219,6 +340,7 @@ class FloatingKeyboardView(
         if (symbolsActive != active) {
             symbolsActive = active
             dismissPopup()
+            if (active) activeDrawer = ActiveDrawer.KEYS
             rebuildVisuals()
         }
     }
@@ -234,11 +356,8 @@ class FloatingKeyboardView(
     fun currentShiftState(): ShiftState = shiftState
     fun currentLanguage(): KeyboardLanguage = settings.language
     fun currentLayoutMode(): LayoutMode = settings.layoutMode
+    fun currentSettings(): KeyboardSettings = settings
 
-    /**
-     * Returns window-space Rects of all visible floating components so
-     * InputMethodService.onComputeInsets can pass all outside touches through.
-     */
     fun getTouchableRects(): List<Rect> {
         val rects = mutableListOf<Rect>()
         val activeView: View = if (isCollapsed) collapsedPill else floatingPanel
@@ -263,30 +382,42 @@ class FloatingKeyboardView(
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(3), dp(4), dp(3))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
 
-        // Left button: collapse into floating pill
-        val collapseBtn = TextView(context).apply {
+        collapseBtn = TextView(context).apply {
             text = "▾"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(2), dp(8), dp(2))
+            setPadding(dp(6), dp(2), dp(6), dp(2))
             setOnClickListener {
-                performHaptic(this)
+                performKeyFeedback(this)
                 setCollapsed(true)
             }
         }
 
-        // Center draggable handle area
+        clipboardBtn = ImageView(context).apply {
+            setImageResource(R.drawable.ic_key_clipboard)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                performKeyFeedback(this)
+                dismissPopup()
+                activeDrawer = if (activeDrawer == ActiveDrawer.CLIPBOARD) ActiveDrawer.KEYS else ActiveDrawer.CLIPBOARD
+                rebuildVisuals()
+                post {
+                    clampActiveViewIntoBounds()
+                    listener.onTouchableBoundsChanged()
+                }
+            }
+        }
+
+        // Center draggable handle
         val dragZone = FrameLayout(context).apply {
-            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
         }
         gripIndicator = View(context)
-        dragZone.addView(
-            gripIndicator,
-            LayoutParams(dp(38), dp(4), Gravity.CENTER)
-        )
+        dragZone.addView(gripIndicator, LayoutParams(dp(32), dp(4), Gravity.CENTER))
 
         var lastTapTime = 0L
         var downRawX = 0f
@@ -361,7 +492,6 @@ class FloatingKeyboardView(
                             }
                             .start()
                     } else {
-                        // Double-tap on handle toggles left/right dock edge
                         val now = System.currentTimeMillis()
                         if (now - lastTapTime < 320L) {
                             toggleDockSide()
@@ -376,29 +506,108 @@ class FloatingKeyboardView(
             }
         }
 
-        // Right button: close/hide IME
-        val closeBtn = TextView(context).apply {
-            text = "✕"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(2), dp(8), dp(2))
+        emojiBtn = ImageView(context).apply {
+            setImageResource(R.drawable.ic_key_emoji)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             setOnClickListener {
-                performHaptic(this)
+                performKeyFeedback(this)
+                dismissPopup()
+                activeDrawer = if (activeDrawer == ActiveDrawer.EMOJI) ActiveDrawer.KEYS else ActiveDrawer.EMOJI
+                rebuildVisuals()
+                post {
+                    clampActiveViewIntoBounds()
+                    listener.onTouchableBoundsChanged()
+                }
+            }
+        }
+
+        closeBtn = TextView(context).apply {
+            text = "✕"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setOnClickListener {
+                performKeyFeedback(this)
                 dismissPopup()
                 listener.onRequestHide()
             }
         }
 
         bar.addView(collapseBtn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        bar.addView(clipboardBtn, LinearLayout.LayoutParams(dp(24), dp(24)))
         bar.addView(dragZone, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(emojiBtn, LinearLayout.LayoutParams(dp(24), dp(24)))
         bar.addView(closeBtn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        bar.tag = Pair(collapseBtn, closeBtn)
         return bar
     }
 
     /**
-     * 3-column quick mode strip: [Globe Language Switch] [Grid 3×N / 3×4] [123 / ABC]
+     * Live corner resize footer: drag horizontally to resize column width, vertically to resize key height.
      */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildResizeFooter(): FrameLayout {
+        val footer = FrameLayout(context)
+        resizeIcon = ImageView(context).apply {
+            setImageResource(R.drawable.ic_key_resize)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0.65f
+        }
+        val gripTarget = FrameLayout(context).apply {
+            setPadding(dp(12), 0, dp(2), 0)
+            addView(resizeIcon, LayoutParams(dp(14), dp(14), Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+
+        var downRawX = 0f
+        var downRawY = 0f
+        var startWidthDp = 188
+        var startKeyHeightDp = 34
+        var lastWidthDp = 188
+        var lastKeyHeightDp = 34
+
+        gripTarget.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dismissPopup()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startWidthDp = settings.widthDp
+                    startKeyHeightDp = settings.keyHeightDp
+                    lastWidthDp = startWidthDp
+                    lastKeyHeightDp = startKeyHeightDp
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val density = resources.displayMetrics.density
+                    val dxDp = ((event.rawX - downRawX) / density).toInt()
+                    val dyDp = ((event.rawY - downRawY) / density).toInt()
+                    val nextWidth = (startWidthDp + dxDp).coerceIn(156, 248)
+                    val nextHeight = (startKeyHeightDp + dyDp / 8).coerceIn(28, 46)
+                    if (nextWidth != lastWidthDp || nextHeight != lastKeyHeightDp) {
+                        lastWidthDp = nextWidth
+                        lastKeyHeightDp = nextHeight
+                        settings = settings.copy(widthDp = nextWidth, keyHeightDp = nextHeight)
+                        floatingPanel.layoutParams = (floatingPanel.layoutParams as LayoutParams).apply {
+                            width = dp(nextWidth)
+                        }
+                        if (activeDrawer == ActiveDrawer.KEYS) rebuildKeysOnly()
+                        clampActiveViewIntoBounds()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    listener.onSizeSaved(lastWidthDp, lastKeyHeightDp)
+                    listener.onTouchableBoundsChanged()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        footer.addView(gripTarget, LayoutParams(dp(36), LayoutParams.MATCH_PARENT, Gravity.END))
+        return footer
+    }
+
     private fun buildModeBar(): LinearLayout {
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -406,13 +615,13 @@ class FloatingKeyboardView(
             gravity = Gravity.CENTER
         }
 
-        // Column 1: Globe icon language switcher
         langChipContainer = FrameLayout(context).apply {
             isClickable = true
             isFocusable = false
             setOnClickListener {
-                performHaptic(it)
+                performKeyFeedback(it)
                 dismissPopup()
+                activeDrawer = ActiveDrawer.KEYS
                 val next = if (settings.language == KeyboardLanguage.ARABIC) {
                     KeyboardLanguage.ENGLISH
                 } else {
@@ -434,19 +643,13 @@ class FloatingKeyboardView(
             includeFontPadding = false
             setPadding(dp(3), dp(1), dp(3), 0)
         }
-        langChipContainer.addView(
-            langGlobeIcon,
-            LayoutParams(dp(18), dp(18), Gravity.CENTER)
-        )
-        langChipContainer.addView(
-            langBadgeText,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
-        )
+        langChipContainer.addView(langGlobeIcon, LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        langChipContainer.addView(langBadgeText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
 
-        // Column 2: 3xN / 3x4 toggle
         modeChip = createModeChip {
-            performHaptic(it)
+            performKeyFeedback(it)
             dismissPopup()
+            activeDrawer = ActiveDrawer.KEYS
             val next = if (settings.layoutMode == LayoutMode.DIRECT_3COL) {
                 LayoutMode.COMPACT_3X4
             } else {
@@ -462,10 +665,10 @@ class FloatingKeyboardView(
             }
         }
 
-        // Column 3: 123 / ABC toggle
         symChip = createModeChip {
-            performHaptic(it)
+            performKeyFeedback(it)
             dismissPopup()
+            activeDrawer = ActiveDrawer.KEYS
             symbolsActive = !symbolsActive
             rebuildVisuals()
             post {
@@ -551,7 +754,7 @@ class FloatingKeyboardView(
                             .withEndAction { listener.onTouchableBoundsChanged() }
                             .start()
                     } else {
-                        performHaptic(v)
+                        performKeyFeedback(v)
                         setCollapsed(false)
                     }
                     true
@@ -655,7 +858,7 @@ class FloatingKeyboardView(
     }
 
     private fun rebuildVisuals() {
-        val palette = settings.theme.palette
+        val palette = settings.resolvePalette()
 
         floatingPanel.background = roundedRect(
             fill = palette.panelBg,
@@ -671,27 +874,21 @@ class FloatingKeyboardView(
             radiusPx = dp(12)
         )
 
-        @Suppress("UNCHECKED_CAST")
-        val headerButtons = headerBar.tag as Pair<TextView, TextView>
-        headerButtons.first.setTextColor(palette.keySubText)
-        headerButtons.second.setTextColor(palette.keySubText)
-
-        gripIndicator.background = roundedRect(
-            fill = palette.handleColor,
-            strokeColor = Color.TRANSPARENT,
-            strokeWidthPx = 0,
-            radiusPx = dp(4)
+        collapseBtn.setTextColor(palette.keySubText)
+        closeBtn.setTextColor(palette.keySubText)
+        clipboardBtn.imageTintList = ColorStateList.valueOf(
+            if (activeDrawer == ActiveDrawer.CLIPBOARD) palette.handleColor else palette.keySubText
         )
-
-        collapsedPill.background = roundedRect(
-            fill = palette.panelBg,
-            strokeColor = palette.handleColor,
-            strokeWidthPx = dp(2),
-            radiusPx = dp(24)
+        emojiBtn.visibility = if (settings.emojiEnabled) View.VISIBLE else View.GONE
+        emojiBtn.imageTintList = ColorStateList.valueOf(
+            if (activeDrawer == ActiveDrawer.EMOJI) palette.handleColor else palette.keySubText
         )
+        gripIndicator.background = roundedRect(palette.handleColor, Color.TRANSPARENT, 0, dp(4))
+        resizeIcon.imageTintList = ColorStateList.valueOf(palette.keySubText)
+
+        collapsedPill.background = roundedRect(palette.panelBg, palette.handleColor, dp(2), dp(24))
         collapsedPill.setTextColor(palette.keyText)
 
-        // Update Globe language switcher button
         val chipRadius = when (settings.keyShape) {
             KeyShape.PILL -> dp(16)
             KeyShape.SHARP -> dp(4)
@@ -709,10 +906,305 @@ class FloatingKeyboardView(
             "123"
         }
 
-        styleModeChip(modeChip, palette, highlighted = settings.layoutMode == LayoutMode.COMPACT_3X4, radius = chipRadius)
-        styleModeChip(symChip, palette, highlighted = symbolsActive, radius = chipRadius)
+        styleModeChip(modeChip, palette, highlighted = settings.layoutMode == LayoutMode.COMPACT_3X4 && activeDrawer == ActiveDrawer.KEYS, radius = chipRadius)
+        styleModeChip(symChip, palette, highlighted = symbolsActive && activeDrawer == ActiveDrawer.KEYS, radius = chipRadius)
 
-        rebuildKeysOnly()
+        rebuildSuggestionsBar()
+
+        keysContainer.visibility = if (activeDrawer == ActiveDrawer.KEYS) View.VISIBLE else View.GONE
+        emojiPanel.visibility = if (activeDrawer == ActiveDrawer.EMOJI) View.VISIBLE else View.GONE
+        clipboardPanel.visibility = if (activeDrawer == ActiveDrawer.CLIPBOARD) View.VISIBLE else View.GONE
+
+        when (activeDrawer) {
+            ActiveDrawer.KEYS -> rebuildKeysOnly()
+            ActiveDrawer.EMOJI -> rebuildEmojiPanel()
+            ActiveDrawer.CLIPBOARD -> rebuildClipboardPanel()
+        }
+    }
+
+    private fun rebuildSuggestionsBar() {
+        val show = settings.suggestionsEnabled && activeDrawer == ActiveDrawer.KEYS && suggestions.isNotEmpty()
+        suggestionsBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+
+        val palette = settings.resolvePalette()
+        suggestionsBar.removeAllViews()
+        val padded = List(3) { idx -> suggestions.getOrNull(idx).orEmpty() }
+        padded.forEachIndexed { idx, word ->
+            val tv = TextView(context).apply {
+                text = word
+                setTextColor(if (idx == 0) palette.handleColor else palette.keyText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTypeface(typeface, if (idx == 0) Typeface.BOLD else Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(4), 0, dp(4), 0)
+                background = roundedRect(palette.keySecondaryBg, Color.TRANSPARENT, 0, dp(8))
+                isClickable = word.isNotEmpty()
+                if (word.isNotEmpty()) {
+                    setOnClickListener {
+                        performKeyFeedback(this)
+                        listener.onSuggestionClicked(word)
+                    }
+                }
+            }
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                if (idx < 2) marginEnd = dp(3)
+            }
+            suggestionsBar.addView(tv, lp)
+        }
+    }
+
+    private fun rebuildEmojiPanel() {
+        val palette = settings.resolvePalette()
+        emojiPanel.removeAllViews()
+
+        // 3-column category tabs
+        val tabsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+        EmojiCatalog.categories.forEachIndexed { idx, cat ->
+            val tab = TextView(context).apply {
+                text = cat.icon
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                gravity = Gravity.CENTER
+                background = roundedRect(
+                    fill = if (idx == selectedEmojiCategory) palette.keyAccentBg else palette.keySecondaryBg,
+                    strokeColor = Color.TRANSPARENT,
+                    strokeWidthPx = 0,
+                    radiusPx = dp(8)
+                )
+                setOnClickListener {
+                    performKeyFeedback(this)
+                    selectedEmojiCategory = idx
+                    rebuildEmojiPanel()
+                }
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+                if (idx < EmojiCatalog.categories.lastIndex) marginEnd = dp(3)
+            }
+            tabsRow.addView(tab, lp)
+        }
+        emojiPanel.addView(
+            tabsRow,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(5)
+            }
+        )
+
+        // Scrollable 3-column emoji grid
+        val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
+        val listContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+
+        val emojisToShow = buildList {
+            if (selectedEmojiCategory == 0 && recentEmojis.isNotEmpty()) {
+                addAll(recentEmojis.take(6))
+            }
+            addAll(EmojiCatalog.categories[selectedEmojiCategory].emojis)
+        }.distinct()
+
+        emojisToShow.chunked(3).forEachIndexed { rIdx, chunk ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = LAYOUT_DIRECTION_LTR
+            }
+            for (c in 0 until 3) {
+                val emoji = chunk.getOrNull(c).orEmpty()
+                val cell = TextView(context).apply {
+                    text = emoji
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    gravity = Gravity.CENTER
+                    background = if (emoji.isNotEmpty()) keyStateDrawable(KeyStyle.NORMAL, palette) else null
+                    if (emoji.isNotEmpty()) {
+                        setOnClickListener {
+                            performKeyFeedback(this)
+                            listener.onEmojiSelected(emoji)
+                        }
+                    }
+                }
+                val lp = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                    if (c < 2) marginEnd = dp(3)
+                }
+                row.addView(cell, lp)
+            }
+            listContainer.addView(
+                row,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    if (rIdx > 0) topMargin = dp(3)
+                }
+            )
+        }
+        scroll.addView(listContainer)
+        emojiPanel.addView(
+            scroll,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220))
+        )
+
+        // Bottom 3-column bar: [Backspace] [Keys] [Enter]
+        val bottomRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+        val backKey = buildKeyView(
+            KeySpec("emoji_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY),
+            palette,
+            isCompact = false,
+            isActionRow = true
+        )
+        val returnToKeys = TextView(context).apply {
+            text = if (settings.language == KeyboardLanguage.ARABIC) "أبج" else "ABC"
+            setTextColor(palette.keyText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = keyStateDrawable(KeyStyle.NORMAL, palette)
+            setOnClickListener {
+                performKeyFeedback(this)
+                activeDrawer = ActiveDrawer.KEYS
+                rebuildVisuals()
+            }
+        }
+        val enterKey = buildKeyView(
+            KeySpec("emoji_enter", "↵", action = KeyAction.ENTER, style = KeyStyle.ACCENT),
+            palette,
+            isCompact = false,
+            isActionRow = true
+        )
+        bottomRow.addView(backKey, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
+        bottomRow.addView(returnToKeys, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
+        bottomRow.addView(enterKey, LinearLayout.LayoutParams(0, dp(38), 1f))
+        emojiPanel.addView(
+            bottomRow,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(5)
+            }
+        )
+    }
+
+    private fun rebuildClipboardPanel() {
+        val palette = settings.resolvePalette()
+        clipboardPanel.removeAllViews()
+
+        // Top bar: title + Clear unpinned
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val title = TextView(context).apply {
+            text = if (settings.language == KeyboardLanguage.ARABIC) "الحافظة" else "Clipboard"
+            setTextColor(palette.handleColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val clearBtn = TextView(context).apply {
+            text = if (settings.language == KeyboardLanguage.ARABIC) "مسح" else "Clear"
+            setTextColor(palette.keySubText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setOnClickListener {
+                performKeyFeedback(this)
+                listener.onClearUnpinnedClips()
+            }
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(clearBtn)
+        clipboardPanel.addView(
+            header,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(5)
+            }
+        )
+
+        val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+        if (clipItems.isEmpty()) {
+            val empty = TextView(context).apply {
+                text = if (settings.language == KeyboardLanguage.ARABIC) {
+                    "انسخ أي نص ليظهر هنا\n(اضغط مطوّلاً للتثبيت)"
+                } else {
+                    "Copy text to see it here\n(Long-press to pin)"
+                }
+                setTextColor(palette.keySubText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(28), dp(8), dp(28))
+            }
+            list.addView(empty)
+        } else {
+            clipItems.forEachIndexed { idx, item ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(6), dp(6), dp(6))
+                    background = roundedRect(
+                        fill = palette.keyNormalBg,
+                        strokeColor = if (item.pinned) palette.handleColor else palette.panelStroke,
+                        strokeWidthPx = dp(1),
+                        radiusPx = dp(9)
+                    )
+                    setOnClickListener {
+                        performKeyFeedback(this)
+                        listener.onPasteClip(item.text)
+                    }
+                    setOnLongClickListener {
+                        performKeyFeedback(this)
+                        listener.onTogglePinClip(item.id)
+                        true
+                    }
+                }
+                val txt = TextView(context).apply {
+                    text = if (item.pinned) "📌 ${item.text}" else item.text
+                    setTextColor(palette.keyText)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                val del = TextView(context).apply {
+                    text = "✕"
+                    setTextColor(palette.keySubText)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setPadding(dp(6), dp(2), dp(2), dp(2))
+                    setOnClickListener {
+                        performKeyFeedback(this)
+                        listener.onDeleteClip(item.id)
+                    }
+                }
+                row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(del)
+                list.addView(
+                    row,
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        if (idx > 0) topMargin = dp(4)
+                    }
+                )
+            }
+        }
+        scroll.addView(list)
+        clipboardPanel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)))
+
+        val backBtn = TextView(context).apply {
+            text = if (settings.language == KeyboardLanguage.ARABIC) "العودة للوحة المفاتيح" else "Back to Keyboard"
+            setTextColor(palette.accentText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = keyStateDrawable(KeyStyle.ACCENT, palette)
+            setOnClickListener {
+                performKeyFeedback(this)
+                activeDrawer = ActiveDrawer.KEYS
+                rebuildVisuals()
+            }
+        }
+        clipboardPanel.addView(
+            backBtn,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)).apply { topMargin = dp(5) }
+        )
     }
 
     private fun styleModeChip(
@@ -734,7 +1226,7 @@ class FloatingKeyboardView(
 
     private fun rebuildKeysOnly() {
         keysContainer.removeAllViews()
-        val palette = settings.theme.palette
+        val palette = settings.resolvePalette()
         val rows = KeyboardLayouts.buildRows(
             language = settings.language,
             mode = settings.layoutMode,
@@ -768,11 +1260,7 @@ class FloatingKeyboardView(
 
             rowKeys.forEachIndexed { colIndex, keySpec ->
                 val keyView = buildKeyView(keySpec, palette, isCompact, isActionRow)
-                val keyLp = LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    1f
-                ).apply {
+                val keyLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (colIndex < rowKeys.lastIndex) marginEnd = dp(3)
                 }
                 rowLayout.addView(keyView, keyLp)
@@ -797,59 +1285,76 @@ class FloatingKeyboardView(
 
         val textColor = if (keySpec.style == KeyStyle.ACCENT) palette.accentText else palette.keyText
 
-        // Render crisp vector icons for Enter and Backspace so they never distort or mirror!
-        if (keySpec.action == KeyAction.ENTER) {
-            val iconRes = when (enterIconType) {
-                EnterIconType.RETURN -> R.drawable.ic_key_enter
-                EnterIconType.SEARCH -> R.drawable.ic_key_search
-                EnterIconType.SEND -> R.drawable.ic_key_send
-                EnterIconType.DONE -> R.drawable.ic_key_done
-                EnterIconType.NEXT -> R.drawable.ic_key_next
+        // Crisp vector icons for Enter, Backspace, and Shift
+        when (keySpec.action) {
+            KeyAction.ENTER -> {
+                val iconRes = when (enterIconType) {
+                    EnterIconType.RETURN -> R.drawable.ic_key_enter
+                    EnterIconType.SEARCH -> R.drawable.ic_key_search
+                    EnterIconType.SEND -> R.drawable.ic_key_send
+                    EnterIconType.DONE -> R.drawable.ic_key_done
+                    EnterIconType.NEXT -> R.drawable.ic_key_next
+                }
+                container.addView(
+                    ImageView(context).apply {
+                        setImageResource(iconRes)
+                        imageTintList = ColorStateList.valueOf(textColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    LayoutParams(dp(20), dp(20), Gravity.CENTER)
+                )
             }
-            val iconView = ImageView(context).apply {
-                setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(textColor)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            KeyAction.BACKSPACE -> {
+                container.addView(
+                    ImageView(context).apply {
+                        setImageResource(R.drawable.ic_key_backspace)
+                        imageTintList = ColorStateList.valueOf(textColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    LayoutParams(dp(19), dp(19), Gravity.CENTER)
+                )
             }
-            container.addView(
-                iconView,
-                LayoutParams(dp(20), dp(20), Gravity.CENTER)
-            )
-        } else if (keySpec.action == KeyAction.BACKSPACE) {
-            val iconView = ImageView(context).apply {
-                setImageResource(R.drawable.ic_key_backspace)
-                imageTintList = ColorStateList.valueOf(textColor)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            KeyAction.SHIFT -> {
+                val shiftRes = when (shiftState) {
+                    ShiftState.OFF -> R.drawable.ic_key_shift
+                    ShiftState.ONCE -> R.drawable.ic_key_shift_on
+                    ShiftState.CAPS_LOCK -> R.drawable.ic_key_caps
+                }
+                container.addView(
+                    ImageView(context).apply {
+                        setImageResource(shiftRes)
+                        imageTintList = ColorStateList.valueOf(textColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    LayoutParams(dp(18), dp(18), Gravity.CENTER)
+                )
             }
-            container.addView(
-                iconView,
-                LayoutParams(dp(19), dp(19), Gravity.CENTER)
-            )
-        } else {
-            val baseSp = settings.keyTextSizeSp.coerceIn(12, 22).toFloat()
-            val mainTextSizeSp = when {
-                isActionRow && keySpec.action == KeyAction.SPACE -> (baseSp - 3.5f).coerceAtLeast(11f)
-                isCompact && keySpec.action == KeyAction.MULTI_TAP -> (baseSp - 2.5f).coerceAtLeast(11.5f)
-                keySpec.label.length > 2 -> (baseSp - 3.5f).coerceAtLeast(11f)
-                else -> baseSp
-            }
+            else -> {
+                val baseSp = settings.keyTextSizeSp.coerceIn(12, 22).toFloat()
+                val mainTextSizeSp = when {
+                    isActionRow && keySpec.action == KeyAction.SPACE -> (baseSp - 3.5f).coerceAtLeast(11f)
+                    isCompact && keySpec.action == KeyAction.MULTI_TAP -> (baseSp - 2.5f).coerceAtLeast(11.5f)
+                    keySpec.label.length > 2 -> (baseSp - 3.5f).coerceAtLeast(11f)
+                    else -> baseSp
+                }
 
-            val useBold = settings.boldKeys || isActionRow || keySpec.style == KeyStyle.ACCENT
-            val labelView = TextView(context).apply {
-                text = keySpec.label
-                setTextColor(textColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, mainTextSizeSp)
-                setTypeface(typeface, if (useBold) Typeface.BOLD else Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
+                val useBold = settings.boldKeys || isActionRow || keySpec.style == KeyStyle.ACCENT
+                val labelView = TextView(context).apply {
+                    text = keySpec.label
+                    setTextColor(textColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, mainTextSizeSp)
+                    setTypeface(typeface, if (useBold) Typeface.BOLD else Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                }
+                container.addView(
+                    labelView,
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER)
+                )
             }
-            container.addView(
-                labelView,
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER)
-            )
         }
 
-        if (!keySpec.subLabel.isNullOrEmpty()) {
+        if (!keySpec.subLabel.isNullOrEmpty() && keySpec.action != KeyAction.SHIFT) {
             val subView = TextView(context).apply {
                 text = keySpec.subLabel
                 setTextColor(palette.keySubText)
@@ -863,100 +1368,186 @@ class FloatingKeyboardView(
             )
         }
 
-        // Hold-to-repeat for Backspace
-        if (keySpec.action == KeyAction.BACKSPACE) {
-            container.setOnTouchListener { v, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.isPressed = true
-                        dismissPopup()
-                        performHaptic(v)
-                        listener.onKeyPressed(keySpec)
-                        startBackspaceRepeat(keySpec)
-                        true
+        // Touch & Gesture handling
+        when {
+            // Backspace: tap = char delete, hold = repeat delete, swipe left = delete whole word
+            keySpec.action == KeyAction.BACKSPACE -> {
+                var downX = 0f
+                var swipedWord = false
+                container.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.isPressed = true
+                            downX = event.rawX
+                            swipedWord = false
+                            dismissPopup()
+                            performKeyFeedback(v)
+                            startBackspaceRepeat(keySpec)
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = event.rawX - downX
+                            if (!swipedWord && dx <= -dp(26)) {
+                                swipedWord = true
+                                stopBackspaceRepeat()
+                                performKeyFeedback(v)
+                                listener.onDeleteWord()
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            v.isPressed = false
+                            val wasRepeating = backspaceRepeatFired
+                            stopBackspaceRepeat()
+                            if (!swipedWord && !wasRepeating) {
+                                listener.onKeyPressed(keySpec)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            v.isPressed = false
+                            stopBackspaceRepeat()
+                            true
+                        }
+                        else -> false
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.isPressed = false
-                        stopBackspaceRepeat()
-                        true
-                    }
-                    else -> false
                 }
             }
-        } else if (keySpec.longPressVariants.isNotEmpty()) {
-            var longPressTriggered = false
-            var longPressTask: Runnable? = null
-            container.setOnTouchListener { v, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.isPressed = true
-                        longPressTriggered = false
-                        val task = Runnable {
-                            longPressTriggered = true
-                            v.isPressed = false
-                            performHaptic(v)
-                            if (keySpec.longPressVariants.size == 1) {
-                                dismissPopup()
-                                listener.onVariantSelected(keySpec.longPressVariants[0])
-                            } else {
-                                showVariantPopup(v, keySpec.longPressVariants)
-                            }
+
+            // Spacebar: tap = space, horizontal swipe = precision cursor movement
+            keySpec.action == KeyAction.SPACE -> {
+                var downX = 0f
+                var lastStepX = 0f
+                var cursorSwiped = false
+                val stepPx = dp(16).toFloat()
+                container.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.isPressed = true
+                            downX = event.rawX
+                            lastStepX = downX
+                            cursorSwiped = false
+                            true
                         }
-                        longPressTask = task
-                        handler.postDelayed(task, settings.longPressDelayMs.toLong())
-                        true
+                        MotionEvent.ACTION_MOVE -> {
+                            val totalDx = event.rawX - downX
+                            if (!cursorSwiped && abs(totalDx) > dp(14)) {
+                                cursorSwiped = true
+                            }
+                            if (cursorSwiped) {
+                                val deltaPx = event.rawX - lastStepX
+                                if (abs(deltaPx) >= stepPx) {
+                                    val steps = (deltaPx / stepPx).toInt()
+                                    if (steps != 0) {
+                                        lastStepX += steps * stepPx
+                                        listener.onMoveCursor(steps)
+                                    }
+                                }
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            v.isPressed = false
+                            if (!cursorSwiped) {
+                                dismissPopup()
+                                performKeyFeedback(v)
+                                listener.onKeyPressed(keySpec)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            v.isPressed = false
+                            true
+                        }
+                        else -> false
                     }
-                    MotionEvent.ACTION_MOVE -> {
-                        val inside = event.x >= 0 && event.x <= v.width && event.y >= 0 && event.y <= v.height
-                        if (!inside && !longPressTriggered) {
+                }
+            }
+
+            // Keys with secondary long-press characters
+            keySpec.longPressVariants.isNotEmpty() -> {
+                var longPressTriggered = false
+                var longPressTask: Runnable? = null
+                container.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.isPressed = true
+                            longPressTriggered = false
+                            val task = Runnable {
+                                longPressTriggered = true
+                                v.isPressed = false
+                                performKeyFeedback(v)
+                                if (keySpec.longPressVariants.size == 1) {
+                                    dismissPopup()
+                                    val ch = keySpec.longPressVariants[0]
+                                    showCommitFlash(v, ch)
+                                    listener.onVariantSelected(ch)
+                                } else {
+                                    showVariantPopup(v, keySpec.longPressVariants)
+                                }
+                            }
+                            longPressTask = task
+                            handler.postDelayed(task, settings.longPressDelayMs.toLong())
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val inside = event.x >= 0 && event.x <= v.width && event.y >= 0 && event.y <= v.height
+                            if (!inside && !longPressTriggered) {
+                                longPressTask?.let { handler.removeCallbacks(it) }
+                                longPressTask = null
+                                v.isPressed = false
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            longPressTask?.let { handler.removeCallbacks(it) }
+                            longPressTask = null
+                            val wasPressed = v.isPressed
+                            v.isPressed = false
+                            if (!longPressTriggered && wasPressed) {
+                                dismissPopup()
+                                performKeyFeedback(v)
+                                listener.onKeyPressed(keySpec)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
                             longPressTask?.let { handler.removeCallbacks(it) }
                             longPressTask = null
                             v.isPressed = false
+                            true
                         }
-                        true
+                        else -> false
                     }
-                    MotionEvent.ACTION_UP -> {
-                        longPressTask?.let { handler.removeCallbacks(it) }
-                        longPressTask = null
-                        val wasPressed = v.isPressed
-                        v.isPressed = false
-                        if (!longPressTriggered && wasPressed) {
-                            dismissPopup()
-                            performHaptic(v)
-                            listener.onKeyPressed(keySpec)
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        longPressTask?.let { handler.removeCallbacks(it) }
-                        longPressTask = null
-                        v.isPressed = false
-                        true
-                    }
-                    else -> false
                 }
             }
-        } else {
-            container.setOnClickListener { v ->
-                dismissPopup()
-                performHaptic(v)
-                listener.onKeyPressed(keySpec)
+
+            else -> {
+                container.setOnClickListener { v ->
+                    dismissPopup()
+                    performKeyFeedback(v)
+                    listener.onKeyPressed(keySpec)
+                }
             }
         }
 
         return container
     }
 
+    private var backspaceRepeatFired = false
+
     private fun startBackspaceRepeat(keySpec: KeySpec) {
         stopBackspaceRepeat()
+        backspaceRepeatFired = false
         val runnable = object : Runnable {
             override fun run() {
+                backspaceRepeatFired = true
                 listener.onKeyPressed(keySpec)
                 handler.postDelayed(this, 65L)
             }
         }
         backspaceRepeatRunnable = runnable
-        handler.postDelayed(runnable, 380L)
+        handler.postDelayed(runnable, 360L)
     }
 
     private fun stopBackspaceRepeat() {
@@ -964,8 +1555,33 @@ class FloatingKeyboardView(
         backspaceRepeatRunnable = null
     }
 
+    private fun showCommitFlash(anchor: View, text: String) {
+        flashHideRunnable?.let { handler.removeCallbacks(it) }
+        val palette = settings.resolvePalette()
+        flashBadge.text = text
+        flashBadge.setTextColor(palette.accentText)
+        flashBadge.background = roundedRect(palette.keyAccentBg, palette.panelStroke, dp(1), dp(12))
+        flashBadge.visibility = View.VISIBLE
+        flashBadge.measure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST)
+        )
+        val anchorLoc = IntArray(2)
+        val rootLoc = IntArray(2)
+        anchor.getLocationInWindow(anchorLoc)
+        getLocationInWindow(rootLoc)
+        val x = (anchorLoc[0] - rootLoc[0]) + (anchor.width - flashBadge.measuredWidth) / 2f
+        val y = ((anchorLoc[1] - rootLoc[1]) - flashBadge.measuredHeight - dp(6)).toFloat()
+        val pt = FloatingPositioner.clamp(x, y, flashBadge.measuredWidth, flashBadge.measuredHeight, width, height, dp(4))
+        flashBadge.x = pt.x
+        flashBadge.y = pt.y
+        val hide = Runnable { flashBadge.visibility = View.GONE }
+        flashHideRunnable = hide
+        handler.postDelayed(hide, 420L)
+    }
+
     private fun showVariantPopup(anchor: View, variants: List<String>) {
-        val palette = settings.theme.palette
+        val palette = settings.resolvePalette()
         popupOverlay.removeAllViews()
         popupOverlay.background = roundedRect(
             fill = palette.popupBg,
@@ -988,7 +1604,7 @@ class FloatingKeyboardView(
                     gravity = Gravity.CENTER
                     background = keyStateDrawable(KeyStyle.NORMAL, palette)
                     setOnClickListener { v ->
-                        performHaptic(v)
+                        performKeyFeedback(v)
                         dismissPopup()
                         listener.onVariantSelected(ch)
                     }
@@ -1047,23 +1663,28 @@ class FloatingKeyboardView(
         }
     }
 
-    private fun performHaptic(view: View) {
+    private fun performKeyFeedback(view: View) {
+        if (settings.soundEnabled) {
+            runCatching { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.5f) }
+        }
         if (!settings.hapticEnabled) return
+
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        val strength = settings.hapticStrength.coerceIn(10, 100)
+        val durationMs = (5L + (strength * 20L) / 100L)
+        val amplitude = (40 + (strength * 215) / 100).coerceIn(1, 255)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vm?.defaultVibrator?.vibrate(
-                    VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE)
-                )
+                vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
             } else {
                 @Suppress("DEPRECATION")
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator?.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
+                    vibrator?.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator?.vibrate(10L)
+                    vibrator?.vibrate(durationMs)
                 }
             }
         }
@@ -1086,16 +1707,12 @@ class FloatingKeyboardView(
 
         val normalDrawable: Drawable = when (settings.keyShape) {
             KeyShape.OUTLINED -> {
-                val fill = if (style == KeyStyle.ACCENT) {
-                    normalColor
-                } else {
-                    ColorUtils.setAlphaComponent(normalColor, 95)
-                }
+                val fill = if (style == KeyStyle.ACCENT) normalColor else ColorUtils.setAlphaComponent(normalColor, 95)
                 val stroke = if (style == KeyStyle.ACCENT) palette.handleColor else palette.panelStroke
                 roundedRect(fill, stroke, dp(1), radius)
             }
             KeyShape.TACTILE_3D -> {
-                val shadowColor = ColorUtils.blendARGB(normalColor, Color.BLACK, 0.42f)
+                val shadowColor = ColorUtils.blendARGB(normalColor, Color.BLACK, 0.35f)
                 val baseShadow = roundedRect(shadowColor, Color.TRANSPARENT, 0, radius)
                 val topCap = roundedRect(normalColor, palette.panelStroke, dp(1), radius)
                 LayerDrawable(arrayOf(baseShadow, topCap)).apply {

@@ -19,7 +19,7 @@
     <string name="status_not_active">Not selected</string>
 
     <string name="test_area_title">Try Your Floating Keyboard</string>
-    <string name="test_area_hint">Tap here to test typing with the 3-column floating keyboard…</string>
+    <string name="test_area_hint">Tap here to test typing, swipe Space to move cursor, swipe Backspace left to delete a word…</string>
 
     <string name="settings_title">Themes &amp; Floating Column Style</string>
     <string name="setting_mode">Default Layout Mode</string>
@@ -29,7 +29,16 @@
     <string name="order_alphabetical">Alphabetical (ا ب ت …)</string>
     <string name="order_frequency">Most Frequent First (ا ل ي …)</string>
 
-    <string name="setting_theme">Keyboard Themes (10)</string>
+    <string name="setting_themes_light">Light Themes (8)</string>
+    <string name="setting_themes_dark">Dark Themes (8) &amp; Custom</string>
+    <string name="theme_light">Frost Light</string>
+    <string name="theme_paper">Pure Paper</string>
+    <string name="theme_ocean">Ocean Breeze</string>
+    <string name="theme_cream">Warm Cream</string>
+    <string name="theme_mint">Mint Fresh</string>
+    <string name="theme_blossom">Sakura Pink</string>
+    <string name="theme_lavender">Soft Lavender</string>
+    <string name="theme_sand">Desert Sand</string>
     <string name="theme_slate">Dark Slate</string>
     <string name="theme_amoled">AMOLED Black</string>
     <string name="theme_midnight">Midnight Blue</string>
@@ -38,8 +47,12 @@
     <string name="theme_amber">Warm Amber</string>
     <string name="theme_purple">Royal Violet</string>
     <string name="theme_cyber">Cyber Neon</string>
-    <string name="theme_light">Frost Light</string>
-    <string name="theme_ocean">Ocean Breeze</string>
+    <string name="theme_custom">Custom Colors…</string>
+    <string name="custom_theme_title">Custom Theme Colors</string>
+    <string name="custom_panel_label">Panel Background (#RRGGBB)</string>
+    <string name="custom_key_label">Button Background (#RRGGBB)</string>
+    <string name="custom_accent_label">Accent &amp; Enter Color (#RRGGBB)</string>
+    <string name="custom_theme_saved">Custom theme applied</string>
 
     <string name="setting_key_shape">Button Shape &amp; Style</string>
     <string name="shape_rounded">Rounded</string>
@@ -55,9 +68,24 @@
     <string name="setting_opacity">Floating Opacity</string>
     <string name="setting_long_press_delay">Long-Press Speed (Secondary Keys)</string>
     <string name="setting_haptic">Keypress Vibration</string>
+    <string name="setting_haptic_strength">Vibration Strength</string>
+    <string name="setting_sound">Keypress Click Sound</string>
     <string name="setting_snap">Snap to Screen Edges</string>
+
+    <string name="features_title">Smart Features (Optional)</string>
+    <string name="setting_suggestions">Show Word Suggestions Bar (3 Words)</string>
+    <string name="setting_emoji">Show Built-in Emoji Button &amp; Panel</string>
+    <string name="setting_auto_return_sym">Auto-Return from 123 on Space</string>
     <string name="setting_reset_pos">Reset Floating Position</string>
     <string name="pos_reset_done">Floating position reset to default</string>
+
+    <string name="backup_title">Backup &amp; Restore Custom Layout</string>
+    <string name="backup_desc">Export your custom keys, secondary characters, and theme settings as JSON or restore them anytime</string>
+    <string name="btn_export">Export JSON</string>
+    <string name="btn_import">Import JSON</string>
+    <string name="export_done">Backup exported successfully</string>
+    <string name="import_done">Backup imported successfully</string>
+    <string name="import_failed">Could not import backup file</string>
 
     <string name="key_editor_title">Edit Keys &amp; Secondary Characters</string>
     <string name="key_editor_desc">Tap any key below to customize its main letter and long-press secondary characters (top corner shows secondary chars)</string>

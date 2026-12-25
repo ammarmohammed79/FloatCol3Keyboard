@@ -1,0 +1,154 @@
+package com.floatcol3.keyboard
+
+import com.floatcol3.keyboard.model.ArabicOrder
+import com.floatcol3.keyboard.model.CustomKeyOverride
+import com.floatcol3.keyboard.model.KeyAction
+import com.floatcol3.keyboard.model.KeyShape
+import com.floatcol3.keyboard.model.KeyboardLanguage
+import com.floatcol3.keyboard.model.KeyboardLayouts
+import com.floatcol3.keyboard.model.KeyboardTheme
+import com.floatcol3.keyboard.model.LayoutMode
+import com.floatcol3.keyboard.model.ShiftState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KeyboardLayoutsTest {
+
+    @Test
+    fun everyRowInEveryModeStrictlyHasThreeColumns() {
+        for (lang in KeyboardLanguage.entries) {
+            for (mode in LayoutMode.entries) {
+                for (order in ArabicOrder.entries) {
+                    for (symbols in listOf(false, true)) {
+                        for (shift in ShiftState.entries) {
+                            val rows = KeyboardLayouts.buildRows(lang, mode, symbols, shift, order)
+                            assertTrue("Layout must not be empty", rows.isNotEmpty())
+                            rows.forEachIndexed { idx, row ->
+                                assertEquals(
+                                    "Expected 3 columns at row $idx for $lang/$mode/$order/sym=$symbols/shift=$shift",
+                                    KeyboardLayouts.COLUMNS,
+                                    row.size
+                                )
+                            }
+                            val actionRow = rows.last()
+                            assertEquals(KeyAction.BACKSPACE, actionRow[0].action)
+                            assertEquals(KeyAction.SPACE, actionRow[1].action)
+                            assertEquals(KeyAction.ENTER, actionRow[2].action)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun englishDirectCoversAll26LettersAndRespectsShift() {
+        val lowerRows = KeyboardLayouts.buildRows(
+            KeyboardLanguage.ENGLISH,
+            LayoutMode.DIRECT_3COL,
+            symbolsActive = false,
+            shiftState = ShiftState.OFF
+        )
+        val lowerChars = lowerRows.dropLast(1).flatten()
+            .filter { it.action == KeyAction.CHARACTER }
+            .map { it.output }
+            .toSet()
+
+        assertEquals(('a'..'z').map { it.toString() }.toSet(), lowerChars)
+
+        val upperRows = KeyboardLayouts.buildRows(
+            KeyboardLanguage.ENGLISH,
+            LayoutMode.DIRECT_3COL,
+            symbolsActive = false,
+            shiftState = ShiftState.CAPS_LOCK
+        )
+        val upperChars = upperRows.dropLast(1).flatten()
+            .filter { it.action == KeyAction.CHARACTER }
+            .map { it.output }
+            .toSet()
+
+        assertEquals(('A'..'Z').map { it.toString() }.toSet(), upperChars)
+    }
+
+    @Test
+    fun bothArabicOrdersCoverAll28StandardArabicLetters() {
+        val expected28 = listOf(
+            "ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص",
+            "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي"
+        )
+        for (order in ArabicOrder.entries) {
+            val rows = KeyboardLayouts.buildRows(
+                KeyboardLanguage.ARABIC,
+                LayoutMode.DIRECT_3COL,
+                symbolsActive = false,
+                shiftState = ShiftState.OFF,
+                arabicOrder = order
+            )
+            val outputs = rows.dropLast(1).flatten().map { it.output }.toSet()
+            for (letter in expected28) {
+                assertTrue("Missing Arabic letter $letter in $order", letter in outputs)
+            }
+        }
+    }
+
+    @Test
+    fun customKeyOverridesReplaceAndClearSecondaryVariants() {
+        val overrides = mapOf(
+            "ar_dot" to CustomKeyOverride(
+                label = "😊",
+                output = "😊",
+                longPressVariants = listOf("❤️", "👍", "🔥")
+            ),
+            // Add secondary chars to a key that had none by default
+            "ar_r" to CustomKeyOverride(
+                label = "ر",
+                output = "ر",
+                longPressVariants = listOf("َ", "ُ", "ِ", "ّ")
+            ),
+            // Explicitly clear secondary chars on a key that originally had defaults
+            "ar_a" to CustomKeyOverride(
+                label = "ا",
+                output = "ا",
+                longPressVariants = emptyList()
+            )
+        )
+        val rows = KeyboardLayouts.buildRows(
+            KeyboardLanguage.ARABIC,
+            LayoutMode.DIRECT_3COL,
+            symbolsActive = false,
+            shiftState = ShiftState.OFF,
+            customKeys = overrides
+        )
+        val all = rows.flatten()
+
+        val dotKey = all.first { it.id == "ar_dot" }
+        assertEquals("😊", dotKey.label)
+        assertEquals("😊", dotKey.output)
+        assertEquals(listOf("❤️", "👍", "🔥"), dotKey.longPressVariants)
+
+        val rKey = all.first { it.id == "ar_r" }
+        assertEquals("ر", rKey.label)
+        assertEquals(listOf("َ", "ُ", "ِ", "ّ"), rKey.longPressVariants)
+        assertEquals("َُِ", rKey.subLabel)
+
+        val aKey = all.first { it.id == "ar_a" }
+        assertEquals("ا", aKey.label)
+        assertTrue("Cleared secondary variants must stay empty", aKey.longPressVariants.isEmpty())
+        assertEquals(null, aKey.subLabel)
+    }
+
+    @Test
+    fun tenThemesAndFiveKeyShapesAreUniqueAndResolvable() {
+        assertEquals(10, KeyboardTheme.entries.size)
+        assertEquals(10, KeyboardTheme.entries.map { it.key }.toSet().size)
+        for (t in KeyboardTheme.entries) {
+            assertEquals(t, KeyboardTheme.fromKey(t.key))
+        }
+
+        assertEquals(5, KeyShape.entries.size)
+        for (s in KeyShape.entries) {
+            assertEquals(s, KeyShape.fromKey(s.key))
+        }
+    }
+}

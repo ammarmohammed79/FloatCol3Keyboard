@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FloatCol3 Keyboard</string>
+    <string name="ime_name">FloatCol3 (3-Column Floating)</string>
+    <string name="subtype_arabic">Arabic — 3-Column Floating</string>
+    <string name="subtype_english">English — 3-Column Floating</string>
+
+    <string name="setup_title">FloatCol3 Keyboard</string>
+    <string name="setup_subtitle">Vertical 3-column floating keyboard for one-handed Arabic &amp; English typing</string>
+    <string name="step_enable_title">1. Enable Keyboard</string>
+    <string name="step_enable_desc">Turn on FloatCol3 Keyboard in Android language &amp; input settings</string>
+    <string name="step_enable_btn">Open Keyboard Settings</string>
+    <string name="step_select_title">2. Select Active Keyboard</string>
+    <string name="step_select_desc">Switch your input method to FloatCol3 Keyboard</string>
+    <string name="step_select_btn">Choose Input Method</string>
+    <string name="status_enabled">Enabled</string>
+    <string name="status_not_enabled">Not enabled yet</string>
+    <string name="status_active">Active now</string>
+    <string name="status_not_active">Not selected</string>
+
+    <string name="test_area_title">Try Your Floating Keyboard</string>
+    <string name="test_area_hint">Tap here to test typing with the 3-column floating keyboard…</string>
+
+    <string name="settings_title">Themes &amp; Floating Column Style</string>
+    <string name="setting_mode">Default Layout Mode</string>
+    <string name="mode_direct">Direct 3-Column (All Letters)</string>
+    <string name="mode_compact">Compact 3×4 (Multi-Tap)</string>
+    <string name="setting_arabic_order">Arabic Letter Order</string>
+    <string name="order_alphabetical">Alphabetical (ا ب ت …)</string>
+    <string name="order_frequency">Most Frequent First (ا ل ي …)</string>
+
+    <string name="setting_theme">Keyboard Themes (10)</string>
+    <string name="theme_slate">Dark Slate</string>
+    <string name="theme_amoled">AMOLED Black</string>
+    <string name="theme_midnight">Midnight Blue</string>
+    <string name="theme_emerald">Emerald Dark</string>
+    <string name="theme_rose">Velvet Rose</string>
+    <string name="theme_amber">Warm Amber</string>
+    <string name="theme_purple">Royal Violet</string>
+    <string name="theme_cyber">Cyber Neon</string>
+    <string name="theme_light">Frost Light</string>
+    <string name="theme_ocean">Ocean Breeze</string>
+
+    <string name="setting_key_shape">Button Shape &amp; Style</string>
+    <string name="shape_rounded">Rounded</string>
+    <string name="shape_pill">Pill</string>
+    <string name="shape_sharp">Sharp</string>
+    <string name="shape_outlined">Outlined</string>
+    <string name="shape_3d">3D Tactile</string>
+
+    <string name="setting_width">Column Width</string>
+    <string name="setting_key_height">Button Height</string>
+    <string name="setting_key_font">Button Font Size</string>
+    <string name="setting_bold_keys">Bold Key Labels</string>
+    <string name="setting_opacity">Floating Opacity</string>
+    <string name="setting_long_press_delay">Long-Press Speed (Secondary Keys)</string>
+    <string name="setting_haptic">Keypress Vibration</string>
+    <string name="setting_snap">Snap to Screen Edges</string>
+    <string name="setting_reset_pos">Reset Floating Position</string>
+    <string name="pos_reset_done">Floating position reset to default</string>
+
+    <string name="key_editor_title">Edit Keys &amp; Secondary Characters</string>
+    <string name="key_editor_desc">Tap any key below to customize its main letter and long-press secondary characters (top corner shows secondary chars)</string>
+    <string name="editor_tab_ar">Arabic</string>
+    <string name="editor_tab_en">English</string>
+    <string name="editor_tab_sym">123</string>
+    <string name="editor_dialog_title">Edit Key</string>
+    <string name="editor_primary_section">Primary Key (Short Tap)</string>
+    <string name="editor_label_hint">Main letter, symbol, or emoji</string>
+    <string name="editor_secondary_section">Secondary Characters (Long Press)</string>
+    <string name="editor_secondary_empty">No secondary characters yet — add below or pick from presets</string>
+    <string name="editor_add_secondary_hint">Add character / emoji (space-separated)</string>
+    <string name="editor_add_btn">+ Add</string>
+    <string name="editor_clear_secondary">Clear Secondary</string>
+    <string name="editor_quick_tashkeel">Quick Add: Arabic Diacritics</string>
+    <string name="editor_quick_hamza">Quick Add: Hamza &amp; Punctuation</string>
+    <string name="editor_quick_emoji">Quick Add: Emojis</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_reset_key">Reset Key</string>
+    <string name="editor_cancel">Cancel</string>
+    <string name="editor_reset_all">Reset All Custom Keys</string>
+    <string name="editor_reset_all_done">All custom keys restored to default</string>
+</resources>

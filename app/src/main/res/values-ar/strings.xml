@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">كيبورد العمود العائم</string>
+    <string name="ime_name">كيبورد العمود العائم (3 أعمدة)</string>
+    <string name="subtype_arabic">العربية — 3 أعمدة عائم</string>
+    <string name="subtype_english">English — 3 أعمدة عائم</string>
+
+    <string name="setup_title">كيبورد العمود العائم (3×N)</string>
+    <string name="setup_subtitle">لوحة مفاتيح عائمة عمودية بـ 3 أعمدة للكتابة السريعة بيد واحدة بالعربية والإنجليزية</string>
+    <string name="step_enable_title">1. تفعيل لوحة المفاتيح</string>
+    <string name="step_enable_desc">فعّل «كيبورد العمود العائم» من إعدادات لوحة المفاتيح في أندرويد</string>
+    <string name="step_enable_btn">فتح إعدادات الكيبورد</string>
+    <string name="step_select_title">2. اختيار لوحة المفاتيح</string>
+    <string name="step_select_desc">اختر «كيبورد العمود العائم» كلوحة الإدخال النشطة</string>
+    <string name="step_select_btn">اختيار الكيبورد</string>
+    <string name="status_enabled">مفعّل</string>
+    <string name="status_not_enabled">غير مفعّل بعد</string>
+    <string name="status_active">نشط حالياً</string>
+    <string name="status_not_active">غير مختار</string>
+
+    <string name="test_area_title">جرّب الكيبورد العائم الآن</string>
+    <string name="test_area_hint">اضغط هنا لتجربة الكتابة بالكيبورد العائم ذي الأعمدة الثلاثة…</string>
+
+    <string name="settings_title">المظاهر وتخصيص الكيبورد العائم</string>
+    <string name="setting_mode">نمط التصميم العمودي</string>
+    <string name="mode_direct">3 أعمدة مباشر (كل الحروف)</string>
+    <string name="mode_compact">مدمج 3×4 (نقر متعدد)</string>
+    <string name="setting_arabic_order">ترتيب الحروف العربية</string>
+    <string name="order_alphabetical">ترتيب أبجدي (ا ب ت …)</string>
+    <string name="order_frequency">الأكثر استخداماً بالأعلى (ا ل ي …)</string>
+
+    <string name="setting_theme">مظاهر الكيبورد (10 ثيمات)</string>
+    <string name="theme_slate">رمادي داكن</string>
+    <string name="theme_amoled">أسود أموليد</string>
+    <string name="theme_midnight">أزرق ليلي</string>
+    <string name="theme_emerald">زمردي داكن</string>
+    <string name="theme_rose">وردي مخملي</string>
+    <string name="theme_amber">ذهبي دافئ</string>
+    <string name="theme_purple">بنفسجي ملكي</string>
+    <string name="theme_cyber">نيون سايبربانك</string>
+    <string name="theme_light">فاتح زجاجي</string>
+    <string name="theme_ocean">أزرق سماوي</string>
+
+    <string name="setting_key_shape">شكل وتصميم الأزرار</string>
+    <string name="shape_rounded">مستدير</string>
+    <string name="shape_pill">دائري / كبسولة</string>
+    <string name="shape_sharp">مربّع عصري</string>
+    <string name="shape_outlined">بإطار زجاجي</string>
+    <string name="shape_3d">ثلاثي الأبعاد</string>
+
+    <string name="setting_width">عرض العمود العائم</string>
+    <string name="setting_key_height">ارتفاع الأزرار</string>
+    <string name="setting_key_font">حجم خط الأزرار</string>
+    <string name="setting_bold_keys">خط عريض للأزرار</string>
+    <string name="setting_opacity">شفافية الكيبورد العائم</string>
+    <string name="setting_long_press_delay">سرعة الضغط المستمر (الحروف الثانوية)</string>
+    <string name="setting_haptic">الاهتزاز عند الضغط</string>
+    <string name="setting_snap">التثبيت المغناطيسي على حواف الشاشة</string>
+    <string name="setting_reset_pos">إعادة ضبط موقع الكيبورد</string>
+    <string name="pos_reset_done">تمت إعادة ضبط موقع الكيبورد العائم</string>
+
+    <string name="key_editor_title">تغيير الأزرار والحروف الثانوية (الضغط المستمر)</string>
+    <string name="key_editor_desc">اضغط على أي زر لتغيير حرفه الأساسي وحروفه الثانوية التي تظهر بالضغط المستمر (تظهر أعلى كل زر)</string>
+    <string name="editor_tab_ar">العربية</string>
+    <string name="editor_tab_en">English</string>
+    <string name="editor_tab_sym">123</string>
+    <string name="editor_dialog_title">تعديل المفتاح</string>
+    <string name="editor_primary_section">الحرف الأساسي (عند الضغط العادي)</string>
+    <string name="editor_label_hint">الحرف أو الرمز أو الإيموجي الأساسي</string>
+    <string name="editor_secondary_section">الحروف الثانوية (عند الضغط المستمر)</string>
+    <string name="editor_secondary_empty">لا توجد حروف ثانوية — أضف من الأسفل أو اختر من الاختصارات</string>
+    <string name="editor_add_secondary_hint">أضف حرفاً أو رمزاً أو إيموجي (افصل بمسافة)</string>
+    <string name="editor_add_btn">+ إضافة</string>
+    <string name="editor_clear_secondary">مسح الثانوية</string>
+    <string name="editor_quick_tashkeel">إضافة سريعة: التشكيل العربي</string>
+    <string name="editor_quick_hamza">إضافة سريعة: همزات وعلامات</string>
+    <string name="editor_quick_emoji">إضافة سريعة: إيموجي</string>
+    <string name="editor_save">حفظ</string>
+    <string name="editor_reset_key">افتراضي</string>
+    <string name="editor_cancel">إلغاء</string>
+    <string name="editor_reset_all">استعادة جميع الأزرار الافتراضية</string>
+    <string name="editor_reset_all_done">تمت استعادة جميع الأزرار والحروف الثانوية للافتراضي</string>
+</resources>

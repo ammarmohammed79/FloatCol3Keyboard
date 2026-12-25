@@ -1,0 +1,14 @@
+# Gradle & Android build artifacts
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.cxx/
+
+# Signing keystores (keep private!)
+*.jks
+*.keystore

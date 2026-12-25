@@ -6,6 +6,12 @@ A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodServ
 - **[Download FloatCol3Keyboard-v1.2.0.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.2.0.apk)** (4.6 MB — signed Release APK, Android 7.0+ / API 24–35)
 - Or browse the [`releases/`](releases/FloatCol3Keyboard-v1.2.0.apk) folder.
 
+## Screenshots
+
+| Floating 3-Column Keyboard | Setup & 10 Themes | Layout & Sizing Controls | Primary & Secondary Key Editor |
+| :---: | :---: | :---: | :---: |
+| ![Floating 3-Column Keyboard](screenshots/01-floating-keyboard.jpg) | ![Setup & 10 Themes](screenshots/02-setup-and-themes.jpg) | ![Layout & Sizing Controls](screenshots/03-layout-and-sizing.jpg) | ![Primary & Secondary Key Editor](screenshots/04-key-and-secondary-editor.jpg) |
+
 ## Key Features (v1.2.0)
 
 ### 1. Floating Vertical 3-Column Layout

@@ -1,8 +1,17 @@
 package com.floatcol3.keyboard.model
 
-enum class KeyboardLanguage(val badge: String) {
-    ARABIC("ع"),
-    ENGLISH("EN")
+enum class KeyboardLanguage(val badge: String, val isRtlScript: Boolean) {
+    ARABIC("ع", true),
+    ENGLISH("EN", false),
+    KURDISH("کو", true),
+    PERSIAN("فا", true),
+    TURKISH("TR", false),
+    FRENCH("FR", false);
+
+    companion object {
+        fun fromName(name: String?): KeyboardLanguage =
+            entries.firstOrNull { it.name == name } ?: ARABIC
+    }
 }
 
 enum class LayoutMode {
@@ -440,9 +449,13 @@ enum class KeyboardTheme(
 
 data class KeyboardSettings(
     val language: KeyboardLanguage = KeyboardLanguage.ARABIC,
+    val enabledLanguages: List<KeyboardLanguage> = listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH),
     val layoutMode: LayoutMode = LayoutMode.DIRECT_3COL,
     val arabicOrder: ArabicOrder = ArabicOrder.ALPHABETICAL,
     val theme: KeyboardTheme = KeyboardTheme.SLATE,
+    val autoDayNightTheme: Boolean = false,
+    val dayTheme: KeyboardTheme = KeyboardTheme.PAPER,
+    val nightTheme: KeyboardTheme = KeyboardTheme.SLATE,
     val keyShape: KeyShape = KeyShape.ROUNDED,
     val keyHeightDp: Int = 34,
     val keyTextSizeSp: Int = 16,
@@ -450,6 +463,8 @@ data class KeyboardSettings(
     val widthDp: Int = 188,
     val opacityPercent: Int = 95,
     val longPressDelayMs: Int = 350,
+    val flickUpEnabled: Boolean = true,
+    val edgePeekCollapsed: Boolean = false,
     val hapticEnabled: Boolean = true,
     val hapticStrength: Int = 50,
     val soundEnabled: Boolean = false,
@@ -457,15 +472,29 @@ data class KeyboardSettings(
     val emojiEnabled: Boolean = true,
     val suggestionsEnabled: Boolean = true,
     val autoReturnFromSymbols: Boolean = true,
+    val autoExpandShortcuts: Boolean = true,
     val customPanelColor: Int = 0xFFF8FAFC.toInt(),
     val customKeyColor: Int = 0xFFFFFFFF.toInt(),
     val customAccentColor: Int = 0xFF0284C7.toInt(),
     val posX: Float = -1f,
     val posY: Float = -1f,
-    val customKeys: Map<String, CustomKeyOverride> = emptyMap()
+    val landPosX: Float = -1f,
+    val landPosY: Float = -1f,
+    val customKeys: Map<String, CustomKeyOverride> = emptyMap(),
+    val textShortcuts: Map<String, String> = DEFAULT_SHORTCUTS
 ) {
-    fun resolvePalette(): KeyboardThemePalette {
-        if (theme != KeyboardTheme.CUSTOM) return theme.palette
+    fun nextEnabledLanguage(): KeyboardLanguage {
+        val list = enabledLanguages.ifEmpty { listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH) }
+        val idx = list.indexOf(language)
+        return list[(idx + 1) % list.size]
+    }
+
+    fun resolvePalette(isSystemNightMode: Boolean = false): KeyboardThemePalette {
+        val activeTheme = when {
+            autoDayNightTheme -> if (isSystemNightMode) nightTheme else dayTheme
+            else -> theme
+        }
+        if (activeTheme != KeyboardTheme.CUSTOM) return activeTheme.palette
         val panel = (0xF2 shl 24) or (customPanelColor and 0x00FFFFFF)
         val keyBg = (0xFF shl 24) or (customKeyColor and 0x00FFFFFF)
         val accent = (0xFF shl 24) or (customAccentColor and 0x00FFFFFF)
@@ -495,12 +524,18 @@ data class KeyboardSettings(
     }
 
     companion object {
+        val DEFAULT_SHORTCUTS: Map<String, String> = linkedMapOf(
+            "سل" to "السلام عليكم ورحمة الله وبركاته",
+            "جزاك" to "جزاك الله خيراً",
+            "omw" to "On my way!",
+            "ty" to "Thank you!"
+        )
+
         fun isColorLight(argb: Int): Boolean {
             val r = (argb shr 16) and 0xFF
             val g = (argb shr 8) and 0xFF
             val b = argb and 0xFF
-            val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
-            return luminance >= 145.0
+            return (0.299 * r + 0.587 * g + 0.114 * b) >= 145.0
         }
 
         private fun shadeColor(argb: Int, factor: Float): Int {

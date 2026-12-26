@@ -3,6 +3,7 @@ package com.floatcol3.keyboard.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -33,6 +34,7 @@ import androidx.core.graphics.ColorUtils
 import com.floatcol3.keyboard.R
 import com.floatcol3.keyboard.engine.ClipboardStore
 import com.floatcol3.keyboard.engine.FloatingPositioner
+import com.floatcol3.keyboard.engine.MiniCalculatorEngine
 import com.floatcol3.keyboard.model.EmojiCatalog
 import com.floatcol3.keyboard.model.EnterIconType
 import com.floatcol3.keyboard.model.KeyAction
@@ -48,39 +50,44 @@ import com.floatcol3.keyboard.model.ShiftState
 import kotlin.math.abs
 
 /**
- * Draggable, resizable, floating vertical 3-column keyboard view rendered inside a
- * transparent full-screen overlay container. Supports:
- * - Direct 3xN and Compact 3x4 modes
- * - Optional 3-word suggestions strip & 3-column Emoji drawer
- * - Smart Clipboard drawer with pinned snippets
- * - Spacebar cursor-swipe & Backspace swipe-left word-delete gestures
- * - Live bottom-corner resize grip
+ * Draggable, resizable, floating vertical 3-column keyboard view (v1.4.0).
+ * Supports Flick-Up instant secondary keys, 3-Column Editing Pad, Mini Calculator,
+ * Smart Clipboard, optional Emoji & Suggestions, Incognito mode, Auto Day/Night theme,
+ * Edge Peek collapsed tab, and Portrait/Landscape position memory.
  */
 class FloatingKeyboardView(
     context: Context,
     private val listener: Listener
 ) : FrameLayout(context) {
 
+    enum class EditPadAction {
+        SELECT_ALL, COPY, CUT, PASTE, UNDO,
+        LEFT, RIGHT, UP, DOWN, HOME, END
+    }
+
     interface Listener {
         fun onKeyPressed(key: KeySpec)
         fun onVariantSelected(text: String)
         fun onLanguageToggled(newLanguage: KeyboardLanguage)
         fun onLayoutModeToggled(newMode: LayoutMode)
+        fun onIncognitoToggled()
         fun onSuggestionClicked(word: String)
         fun onMoveCursor(delta: Int)
         fun onDeleteWord()
+        fun onEditPadAction(action: EditPadAction, selectMode: Boolean)
+        fun onInsertCalculated(result: String)
         fun onEmojiSelected(emoji: String)
         fun onPasteClip(text: String)
         fun onTogglePinClip(id: String)
         fun onDeleteClip(id: String)
         fun onClearUnpinnedClips()
-        fun onPositionSaved(x: Float, y: Float)
+        fun onPositionSaved(x: Float, y: Float, isLandscape: Boolean)
         fun onSizeSaved(widthDp: Int, keyHeightDp: Int)
         fun onRequestHide()
         fun onTouchableBoundsChanged()
     }
 
-    private enum class ActiveDrawer { KEYS, EMOJI, CLIPBOARD }
+    private enum class ActiveDrawer { KEYS, EMOJI, CLIPBOARD, EDITING, CALC }
 
     private val handler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -94,28 +101,39 @@ class FloatingKeyboardView(
     private var hasPositionedOnce: Boolean = false
     private var activeDrawer: ActiveDrawer = ActiveDrawer.KEYS
     private var selectedEmojiCategory: Int = 0
+    private var isIncognitoVisual: Boolean = false
+    private var editSelectMode: Boolean = false
+    private var calcExpression: String = ""
+
     private var suggestions: List<String> = emptyList()
     private var recentEmojis: List<String> = emptyList()
     private var clipItems: List<ClipboardStore.ClipItem> = emptyList()
 
     private val floatingPanel: LinearLayout
     private val headerBar: LinearLayout
+    private val utilityBar: LinearLayout
     private val suggestionsBar: LinearLayout
     private val modeBar: LinearLayout
     private val keysContainer: LinearLayout
     private val emojiPanel: LinearLayout
     private val clipboardPanel: LinearLayout
+    private val editPadPanel: LinearLayout
+    private val calcPanel: LinearLayout
     private val footerResizeRow: FrameLayout
     private val collapsedPill: TextView
     private val popupOverlay: LinearLayout
     private val flashBadge: TextView
 
     private lateinit var collapseBtn: TextView
-    private lateinit var clipboardBtn: ImageView
-    private lateinit var emojiBtn: ImageView
     private lateinit var closeBtn: TextView
     private lateinit var gripIndicator: View
     private lateinit var resizeIcon: ImageView
+
+    private lateinit var clipboardBtn: ImageView
+    private lateinit var editPadBtn: ImageView
+    private lateinit var calcBtn: ImageView
+    private lateinit var emojiBtn: ImageView
+    private lateinit var incognitoBtn: ImageView
 
     private lateinit var langChipContainer: FrameLayout
     private lateinit var langGlobeIcon: ImageView
@@ -124,6 +142,7 @@ class FloatingKeyboardView(
     private lateinit var symChip: TextView
 
     private var backspaceRepeatRunnable: Runnable? = null
+    private var backspaceRepeatFired = false
     private var flashHideRunnable: Runnable? = null
 
     init {
@@ -132,7 +151,6 @@ class FloatingKeyboardView(
         clipChildren = false
         clipToPadding = false
 
-        // 1. Floating vertical 3-column keyboard card
         floatingPanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LAYOUT_DIRECTION_LTR
@@ -143,6 +161,7 @@ class FloatingKeyboardView(
         }
 
         headerBar = buildHeaderBar()
+        utilityBar = buildUtilityBar()
         suggestionsBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = LAYOUT_DIRECTION_LTR
@@ -163,85 +182,43 @@ class FloatingKeyboardView(
             layoutDirection = LAYOUT_DIRECTION_LTR
             visibility = View.GONE
         }
+        editPadPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+        }
+        calcPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+        }
         footerResizeRow = buildResizeFooter()
 
-        floatingPanel.addView(
-            headerBar,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        floatingPanel.addView(
-            suggestionsBar,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(28)
-            ).apply {
-                topMargin = dp(4)
-            }
-        )
-        floatingPanel.addView(
-            modeBar,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(4)
-                bottomMargin = dp(5)
-            }
-        )
-        floatingPanel.addView(
-            keysContainer,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        floatingPanel.addView(
-            emojiPanel,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        floatingPanel.addView(
-            clipboardPanel,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        floatingPanel.addView(
-            footerResizeRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(16)
-            ).apply { topMargin = dp(2) }
-        )
+        floatingPanel.addView(headerBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(utilityBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26)).apply { topMargin = dp(3) })
+        floatingPanel.addView(suggestionsBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28)).apply { topMargin = dp(3) })
+        floatingPanel.addView(modeBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(5) })
+        floatingPanel.addView(keysContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(emojiPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(clipboardPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(editPadPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(calcPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(footerResizeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(16)).apply { topMargin = dp(2) })
 
-        addView(
-            floatingPanel,
-            LayoutParams(dp(settings.widthDp), LayoutParams.WRAP_CONTENT)
-        )
+        addView(floatingPanel, LayoutParams(dp(settings.widthDp), LayoutParams.WRAP_CONTENT))
 
-        // 2. Collapsed floating pill (draggable mini button)
+        // Collapsed handle (classic pill OR slim edge peek tab)
         collapsedPill = TextView(context).apply {
             text = "⌨  3×"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(10), dp(14), dp(10))
             elevation = dp(12).toFloat()
             visibility = View.GONE
         }
         setupCollapsedPillTouch()
-        addView(
-            collapsedPill,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-        )
+        addView(collapsedPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
 
-        // 3. Long-press 3-column variant picker popup
         popupOverlay = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LAYOUT_DIRECTION_LTR
@@ -250,12 +227,8 @@ class FloatingKeyboardView(
             visibility = View.GONE
             isClickable = true
         }
-        addView(
-            popupOverlay,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-        )
+        addView(popupOverlay, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
 
-        // 4. Visual feedback pill for single secondary character long-press commit
         flashBadge = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, Typeface.BOLD)
@@ -264,10 +237,7 @@ class FloatingKeyboardView(
             elevation = dp(18).toFloat()
             visibility = View.GONE
         }
-        addView(
-            flashBadge,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-        )
+        addView(flashBadge, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
 
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (!hasPositionedOnce && width > 0 && height > 0 && floatingPanel.width > 0) {
@@ -279,6 +249,14 @@ class FloatingKeyboardView(
             listener.onTouchableBoundsChanged()
         }
     }
+
+    private fun isSystemNightMode(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun isLandscape(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    private fun activePalette(): KeyboardThemePalette = settings.resolvePalette(isSystemNightMode())
 
     fun applySettings(newSettings: KeyboardSettings, forceReposition: Boolean = false) {
         val prevWidth = settings.widthDp
@@ -298,7 +276,7 @@ class FloatingKeyboardView(
 
         val alpha = (newSettings.opacityPercent / 100f).coerceIn(0.6f, 1.0f)
         floatingPanel.alpha = alpha
-        collapsedPill.alpha = alpha
+        updateCollapsedHandleAppearance()
 
         rebuildVisuals()
 
@@ -310,6 +288,13 @@ class FloatingKeyboardView(
         }
     }
 
+    fun setIncognitoActive(active: Boolean) {
+        if (isIncognitoVisual != active) {
+            isIncognitoVisual = active
+            rebuildVisuals()
+        }
+    }
+
     fun setSuggestions(words: List<String>) {
         suggestions = words.take(3)
         rebuildSuggestionsBar()
@@ -317,16 +302,12 @@ class FloatingKeyboardView(
 
     fun setClipboardItems(items: List<ClipboardStore.ClipItem>) {
         clipItems = items
-        if (activeDrawer == ActiveDrawer.CLIPBOARD) {
-            rebuildClipboardPanel()
-        }
+        if (activeDrawer == ActiveDrawer.CLIPBOARD) rebuildClipboardPanel()
     }
 
     fun setRecentEmojis(emojis: List<String>) {
         recentEmojis = emojis
-        if (activeDrawer == ActiveDrawer.EMOJI) {
-            rebuildEmojiPanel()
-        }
+        if (activeDrawer == ActiveDrawer.EMOJI) rebuildEmojiPanel()
     }
 
     fun setShiftState(state: ShiftState) {
@@ -382,42 +363,25 @@ class FloatingKeyboardView(
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            setPadding(dp(4), dp(2), dp(4), dp(2))
         }
 
         collapseBtn = TextView(context).apply {
             text = "▾"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
             setOnClickListener {
                 performKeyFeedback(this)
                 setCollapsed(true)
             }
         }
 
-        clipboardBtn = ImageView(context).apply {
-            setImageResource(R.drawable.ic_key_clipboard)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                performKeyFeedback(this)
-                dismissPopup()
-                activeDrawer = if (activeDrawer == ActiveDrawer.CLIPBOARD) ActiveDrawer.KEYS else ActiveDrawer.CLIPBOARD
-                rebuildVisuals()
-                post {
-                    clampActiveViewIntoBounds()
-                    listener.onTouchableBoundsChanged()
-                }
-            }
-        }
-
-        // Center draggable handle
         val dragZone = FrameLayout(context).apply {
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+            setPadding(dp(6), dp(8), dp(6), dp(8))
         }
         gripIndicator = View(context)
-        dragZone.addView(gripIndicator, LayoutParams(dp(32), dp(4), Gravity.CENTER))
+        dragZone.addView(gripIndicator, LayoutParams(dp(40), dp(4), Gravity.CENTER))
 
         var lastTapTime = 0L
         var downRawX = 0f
@@ -440,9 +404,7 @@ class FloatingKeyboardView(
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
-                        dragging = true
-                    }
+                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
                     if (dragging) {
                         val pt = FloatingPositioner.clamp(
                             x = startX + dx,
@@ -462,24 +424,15 @@ class FloatingKeyboardView(
                     if (dragging) {
                         val finalPt = if (settings.snapToEdges) {
                             FloatingPositioner.snapToEdge(
-                                x = floatingPanel.x,
-                                y = floatingPanel.y,
-                                panelWidth = floatingPanel.width,
-                                panelHeight = floatingPanel.height,
-                                containerWidth = width,
-                                containerHeight = height,
-                                marginPx = dp(8),
-                                snapThresholdPx = dp(44)
+                                floatingPanel.x, floatingPanel.y,
+                                floatingPanel.width, floatingPanel.height,
+                                width, height, dp(8), dp(44)
                             )
                         } else {
                             FloatingPositioner.clamp(
-                                x = floatingPanel.x,
-                                y = floatingPanel.y,
-                                panelWidth = floatingPanel.width,
-                                panelHeight = floatingPanel.height,
-                                containerWidth = width,
-                                containerHeight = height,
-                                marginPx = dp(6)
+                                floatingPanel.x, floatingPanel.y,
+                                floatingPanel.width, floatingPanel.height,
+                                width, height, dp(6)
                             )
                         }
                         floatingPanel.animate()
@@ -487,7 +440,7 @@ class FloatingKeyboardView(
                             .y(finalPt.y)
                             .setDuration(120L)
                             .withEndAction {
-                                listener.onPositionSaved(finalPt.x, finalPt.y)
+                                listener.onPositionSaved(finalPt.x, finalPt.y, isLandscape())
                                 listener.onTouchableBoundsChanged()
                             }
                             .start()
@@ -506,27 +459,11 @@ class FloatingKeyboardView(
             }
         }
 
-        emojiBtn = ImageView(context).apply {
-            setImageResource(R.drawable.ic_key_emoji)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                performKeyFeedback(this)
-                dismissPopup()
-                activeDrawer = if (activeDrawer == ActiveDrawer.EMOJI) ActiveDrawer.KEYS else ActiveDrawer.EMOJI
-                rebuildVisuals()
-                post {
-                    clampActiveViewIntoBounds()
-                    listener.onTouchableBoundsChanged()
-                }
-            }
-        }
-
         closeBtn = TextView(context).apply {
             text = "✕"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
             setOnClickListener {
                 performKeyFeedback(this)
                 dismissPopup()
@@ -535,16 +472,56 @@ class FloatingKeyboardView(
         }
 
         bar.addView(collapseBtn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        bar.addView(clipboardBtn, LinearLayout.LayoutParams(dp(24), dp(24)))
         bar.addView(dragZone, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(emojiBtn, LinearLayout.LayoutParams(dp(24), dp(24)))
         bar.addView(closeBtn, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         return bar
     }
 
     /**
-     * Live corner resize footer: drag horizontally to resize column width, vertically to resize key height.
+     * Compact icon utility strip: [Clipboard] [Edit Pad] [Calculator] [Emoji (optional)] [Incognito]
      */
+    private fun buildUtilityBar(): LinearLayout {
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER
+        }
+
+        fun iconBtn(resId: Int, onClick: (View) -> Unit): ImageView = ImageView(context).apply {
+            setImageResource(resId)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                performKeyFeedback(it)
+                dismissPopup()
+                onClick(it)
+            }
+        }
+
+        fun toggleDrawer(drawer: ActiveDrawer) {
+            activeDrawer = if (activeDrawer == drawer) ActiveDrawer.KEYS else drawer
+            rebuildVisuals()
+            post {
+                clampActiveViewIntoBounds()
+                listener.onTouchableBoundsChanged()
+            }
+        }
+
+        clipboardBtn = iconBtn(R.drawable.ic_key_clipboard) { toggleDrawer(ActiveDrawer.CLIPBOARD) }
+        editPadBtn = iconBtn(R.drawable.ic_key_edit_pad) { toggleDrawer(ActiveDrawer.EDITING) }
+        calcBtn = iconBtn(R.drawable.ic_key_calc) { toggleDrawer(ActiveDrawer.CALC) }
+        emojiBtn = iconBtn(R.drawable.ic_key_emoji) { toggleDrawer(ActiveDrawer.EMOJI) }
+        incognitoBtn = iconBtn(R.drawable.ic_key_incognito) { listener.onIncognitoToggled() }
+
+        val lp = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) }
+        bar.addView(clipboardBtn, lp())
+        bar.addView(editPadBtn, lp())
+        bar.addView(calcBtn, lp())
+        bar.addView(emojiBtn, lp())
+        bar.addView(incognitoBtn, lp())
+        return bar
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun buildResizeFooter(): FrameLayout {
         val footer = FrameLayout(context)
@@ -622,11 +599,7 @@ class FloatingKeyboardView(
                 performKeyFeedback(it)
                 dismissPopup()
                 activeDrawer = ActiveDrawer.KEYS
-                val next = if (settings.language == KeyboardLanguage.ARABIC) {
-                    KeyboardLanguage.ENGLISH
-                } else {
-                    KeyboardLanguage.ARABIC
-                }
+                val next = settings.nextEnabledLanguage()
                 settings = settings.copy(language = next)
                 symbolsActive = false
                 listener.onLanguageToggled(next)
@@ -650,11 +623,7 @@ class FloatingKeyboardView(
             performKeyFeedback(it)
             dismissPopup()
             activeDrawer = ActiveDrawer.KEYS
-            val next = if (settings.layoutMode == LayoutMode.DIRECT_3COL) {
-                LayoutMode.COMPACT_3X4
-            } else {
-                LayoutMode.DIRECT_3COL
-            }
+            val next = if (settings.layoutMode == LayoutMode.DIRECT_3COL) LayoutMode.COMPACT_3X4 else LayoutMode.DIRECT_3COL
             settings = settings.copy(layoutMode = next)
             symbolsActive = false
             listener.onLayoutModeToggled(next)
@@ -678,9 +647,7 @@ class FloatingKeyboardView(
         }
 
         val lp = { marginEndDp: Int ->
-            LinearLayout.LayoutParams(0, dp(30), 1f).apply {
-                marginEnd = dp(marginEndDp)
-            }
+            LinearLayout.LayoutParams(0, dp(30), 1f).apply { marginEnd = dp(marginEndDp) }
         }
         bar.addView(langChipContainer, lp(4))
         bar.addView(modeChip, lp(4))
@@ -717,18 +684,13 @@ class FloatingKeyboardView(
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
-                        dragging = true
-                    }
+                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
                     if (dragging) {
+                        val margin = if (settings.edgePeekCollapsed) 0 else dp(8)
                         val pt = FloatingPositioner.clamp(
-                            x = startX + dx,
-                            y = startY + dy,
-                            panelWidth = collapsedPill.width,
-                            panelHeight = collapsedPill.height,
-                            containerWidth = width,
-                            containerHeight = height,
-                            marginPx = dp(8)
+                            startX + dx, startY + dy,
+                            collapsedPill.width, collapsedPill.height,
+                            width, height, margin
                         )
                         collapsedPill.x = pt.x
                         collapsedPill.y = pt.y
@@ -737,21 +699,21 @@ class FloatingKeyboardView(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
+                        val margin = if (settings.edgePeekCollapsed) 0 else dp(8)
                         val snapped = FloatingPositioner.snapToEdge(
-                            x = collapsedPill.x,
-                            y = collapsedPill.y,
-                            panelWidth = collapsedPill.width,
-                            panelHeight = collapsedPill.height,
-                            containerWidth = width,
-                            containerHeight = height,
-                            marginPx = dp(8),
-                            alwaysSnap = settings.snapToEdges
+                            collapsedPill.x, collapsedPill.y,
+                            collapsedPill.width, collapsedPill.height,
+                            width, height, margin,
+                            alwaysSnap = settings.snapToEdges || settings.edgePeekCollapsed
                         )
                         collapsedPill.animate()
                             .x(snapped.x)
                             .y(snapped.y)
                             .setDuration(120L)
-                            .withEndAction { listener.onTouchableBoundsChanged() }
+                            .withEndAction {
+                                updateCollapsedHandleAppearance()
+                                listener.onTouchableBoundsChanged()
+                            }
                             .start()
                     } else {
                         performKeyFeedback(v)
@@ -764,6 +726,47 @@ class FloatingKeyboardView(
         }
     }
 
+    private fun updateCollapsedHandleAppearance() {
+        val palette = activePalette()
+        val baseAlpha = (settings.opacityPercent / 100f).coerceIn(0.6f, 1.0f)
+
+        if (settings.edgePeekCollapsed) {
+            val isLeft = width > 0 && collapsedPill.x < width / 2f
+            collapsedPill.text = if (isLeft) "›" else "‹"
+            collapsedPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            collapsedPill.setPadding(0, 0, 0, 0)
+            collapsedPill.layoutParams = (collapsedPill.layoutParams as LayoutParams).apply {
+                width = dp(20)
+                height = dp(60)
+            }
+            collapsedPill.alpha = (baseAlpha * 0.65f).coerceIn(0.45f, 0.78f)
+            val rad = dp(12).toFloat()
+            val radii = if (isLeft) {
+                floatArrayOf(0f, 0f, rad, rad, rad, rad, 0f, 0f)
+            } else {
+                floatArrayOf(rad, rad, 0f, 0f, 0f, 0f, rad, rad)
+            }
+            collapsedPill.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = radii
+                setColor(palette.panelBg)
+                setStroke(dp(1), palette.handleColor)
+            }
+            collapsedPill.setTextColor(palette.handleColor)
+        } else {
+            collapsedPill.text = "⌨  3×"
+            collapsedPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            collapsedPill.setPadding(dp(14), dp(10), dp(14), dp(10))
+            collapsedPill.layoutParams = (collapsedPill.layoutParams as LayoutParams).apply {
+                width = LayoutParams.WRAP_CONTENT
+                height = LayoutParams.WRAP_CONTENT
+            }
+            collapsedPill.alpha = baseAlpha
+            collapsedPill.background = roundedRect(palette.panelBg, palette.handleColor, dp(2), dp(24))
+            collapsedPill.setTextColor(palette.keyText)
+        }
+    }
+
     private fun setCollapsed(collapsed: Boolean) {
         if (isCollapsed == collapsed) return
         dismissPopup()
@@ -773,19 +776,18 @@ class FloatingKeyboardView(
             collapsedPill.y = floatingPanel.y
             floatingPanel.visibility = View.GONE
             collapsedPill.visibility = View.VISIBLE
+            updateCollapsedHandleAppearance()
             post {
+                val margin = if (settings.edgePeekCollapsed) 0 else dp(8)
                 val clamped = FloatingPositioner.snapToEdge(
-                    x = collapsedPill.x,
-                    y = collapsedPill.y,
-                    panelWidth = collapsedPill.width,
-                    panelHeight = collapsedPill.height,
-                    containerWidth = width,
-                    containerHeight = height,
-                    marginPx = dp(8),
-                    alwaysSnap = settings.snapToEdges
+                    collapsedPill.x, collapsedPill.y,
+                    collapsedPill.width, collapsedPill.height,
+                    width, height, margin,
+                    alwaysSnap = settings.snapToEdges || settings.edgePeekCollapsed
                 )
                 collapsedPill.x = clamped.x
                 collapsedPill.y = clamped.y
+                updateCollapsedHandleAppearance()
                 listener.onTouchableBoundsChanged()
             }
         } else {
@@ -808,7 +810,7 @@ class FloatingKeyboardView(
             .x(targetX)
             .setDuration(160L)
             .withEndAction {
-                listener.onPositionSaved(targetX, floatingPanel.y)
+                listener.onPositionSaved(targetX, floatingPanel.y, isLandscape())
                 listener.onTouchableBoundsChanged()
             }
             .start()
@@ -817,24 +819,13 @@ class FloatingKeyboardView(
     private fun applyStoredOrDefaultPosition() {
         if (width <= 0 || height <= 0 || floatingPanel.width <= 0) return
         val margin = dp(8)
-        val pt = if (settings.posX >= 0f && settings.posY >= 0f) {
-            FloatingPositioner.clamp(
-                x = settings.posX,
-                y = settings.posY,
-                panelWidth = floatingPanel.width,
-                panelHeight = floatingPanel.height,
-                containerWidth = width,
-                containerHeight = height,
-                marginPx = margin
-            )
+        val savedX = if (isLandscape()) settings.landPosX else settings.posX
+        val savedY = if (isLandscape()) settings.landPosY else settings.posY
+
+        val pt = if (savedX >= 0f && savedY >= 0f) {
+            FloatingPositioner.clamp(savedX, savedY, floatingPanel.width, floatingPanel.height, width, height, margin)
         } else {
-            FloatingPositioner.defaultPosition(
-                panelWidth = floatingPanel.width,
-                panelHeight = floatingPanel.height,
-                containerWidth = width,
-                containerHeight = height,
-                marginPx = margin
-            )
+            FloatingPositioner.defaultPosition(floatingPanel.width, floatingPanel.height, width, height, margin)
         }
         floatingPanel.x = pt.x
         floatingPanel.y = pt.y
@@ -844,50 +835,38 @@ class FloatingKeyboardView(
         if (width <= 0 || height <= 0) return
         val active = if (isCollapsed) collapsedPill else floatingPanel
         if (active.width <= 0 || active.height <= 0) return
-        val pt = FloatingPositioner.clamp(
-            x = active.x,
-            y = active.y,
-            panelWidth = active.width,
-            panelHeight = active.height,
-            containerWidth = width,
-            containerHeight = height,
-            marginPx = dp(6)
-        )
+        val margin = if (isCollapsed && settings.edgePeekCollapsed) 0 else dp(6)
+        val pt = FloatingPositioner.clamp(active.x, active.y, active.width, active.height, width, height, margin)
         active.x = pt.x
         active.y = pt.y
     }
 
     private fun rebuildVisuals() {
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
+        val incognitoAccent = 0xFFF59E0B.toInt()
 
         floatingPanel.background = roundedRect(
             fill = palette.panelBg,
-            strokeColor = palette.panelStroke,
-            strokeWidthPx = dp(1),
+            strokeColor = if (isIncognitoVisual) incognitoAccent else palette.panelStroke,
+            strokeWidthPx = dp(if (isIncognitoVisual) 2 else 1),
             radiusPx = dp(18)
         )
 
-        headerBar.background = roundedRect(
-            fill = palette.headerBg,
-            strokeColor = Color.TRANSPARENT,
-            strokeWidthPx = 0,
-            radiusPx = dp(12)
-        )
-
+        headerBar.background = roundedRect(palette.headerBg, Color.TRANSPARENT, 0, dp(12))
         collapseBtn.setTextColor(palette.keySubText)
         closeBtn.setTextColor(palette.keySubText)
-        clipboardBtn.imageTintList = ColorStateList.valueOf(
-            if (activeDrawer == ActiveDrawer.CLIPBOARD) palette.handleColor else palette.keySubText
-        )
-        emojiBtn.visibility = if (settings.emojiEnabled) View.VISIBLE else View.GONE
-        emojiBtn.imageTintList = ColorStateList.valueOf(
-            if (activeDrawer == ActiveDrawer.EMOJI) palette.handleColor else palette.keySubText
-        )
-        gripIndicator.background = roundedRect(palette.handleColor, Color.TRANSPARENT, 0, dp(4))
+        gripIndicator.background = roundedRect(if (isIncognitoVisual) incognitoAccent else palette.handleColor, Color.TRANSPARENT, 0, dp(4))
         resizeIcon.imageTintList = ColorStateList.valueOf(palette.keySubText)
 
-        collapsedPill.background = roundedRect(palette.panelBg, palette.handleColor, dp(2), dp(24))
-        collapsedPill.setTextColor(palette.keyText)
+        // Utility buttons tinting
+        clipboardBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CLIPBOARD) palette.handleColor else palette.keySubText)
+        editPadBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EDITING) palette.handleColor else palette.keySubText)
+        calcBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CALC) palette.handleColor else palette.keySubText)
+        emojiBtn.visibility = if (settings.emojiEnabled) View.VISIBLE else View.GONE
+        emojiBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EMOJI) palette.handleColor else palette.keySubText)
+        incognitoBtn.imageTintList = ColorStateList.valueOf(if (isIncognitoVisual) incognitoAccent else palette.keySubText)
+
+        updateCollapsedHandleAppearance()
 
         val chipRadius = when (settings.keyShape) {
             KeyShape.PILL -> dp(16)
@@ -901,7 +880,7 @@ class FloatingKeyboardView(
 
         modeChip.text = if (settings.layoutMode == LayoutMode.DIRECT_3COL) "3×N" else "3×4"
         symChip.text = if (symbolsActive) {
-            if (settings.language == KeyboardLanguage.ARABIC) "أبج" else "ABC"
+            if (settings.language.isRtlScript) "أبج" else "ABC"
         } else {
             "123"
         }
@@ -914,11 +893,15 @@ class FloatingKeyboardView(
         keysContainer.visibility = if (activeDrawer == ActiveDrawer.KEYS) View.VISIBLE else View.GONE
         emojiPanel.visibility = if (activeDrawer == ActiveDrawer.EMOJI) View.VISIBLE else View.GONE
         clipboardPanel.visibility = if (activeDrawer == ActiveDrawer.CLIPBOARD) View.VISIBLE else View.GONE
+        editPadPanel.visibility = if (activeDrawer == ActiveDrawer.EDITING) View.VISIBLE else View.GONE
+        calcPanel.visibility = if (activeDrawer == ActiveDrawer.CALC) View.VISIBLE else View.GONE
 
         when (activeDrawer) {
             ActiveDrawer.KEYS -> rebuildKeysOnly()
             ActiveDrawer.EMOJI -> rebuildEmojiPanel()
             ActiveDrawer.CLIPBOARD -> rebuildClipboardPanel()
+            ActiveDrawer.EDITING -> rebuildEditPadPanel()
+            ActiveDrawer.CALC -> rebuildCalcPanel()
         }
     }
 
@@ -927,7 +910,7 @@ class FloatingKeyboardView(
         suggestionsBar.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) return
 
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         suggestionsBar.removeAllViews()
         val padded = List(3) { idx -> suggestions.getOrNull(idx).orEmpty() }
         padded.forEachIndexed { idx, word ->
@@ -956,11 +939,198 @@ class FloatingKeyboardView(
         }
     }
 
+    /**
+     * 3-Column Text Editing Pad (Select All, Directional Arrows, Select Mode, Home/End, Cut/Copy/Paste, Undo).
+     */
+    private fun rebuildEditPadPanel() {
+        val palette = activePalette()
+        editPadPanel.removeAllViews()
+        val isAr = settings.language == KeyboardLanguage.ARABIC
+
+        fun btn(label: String, style: KeyStyle = KeyStyle.NORMAL, onClick: () -> Unit): TextView =
+            TextView(context).apply {
+                text = label
+                setTextColor(if (style == KeyStyle.ACCENT) palette.accentText else palette.keyText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length <= 2) 16f else 11.5f)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background = keyStateDrawable(style, palette)
+                setOnClickListener {
+                    performKeyFeedback(this)
+                    onClick()
+                }
+            }
+
+        fun addRow(views: List<View>, heightDp: Int = 38, topMarginDp: Int = 4) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = LAYOUT_DIRECTION_LTR
+            }
+            views.forEachIndexed { idx, v ->
+                row.addView(v, LinearLayout.LayoutParams(0, dp(heightDp), 1f).apply {
+                    if (idx < views.lastIndex) marginEnd = dp(3)
+                })
+            }
+            editPadPanel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (topMarginDp > 0) topMargin = dp(topMarginDp)
+            })
+        }
+
+        addRow(listOf(
+            btn(if (isAr) "تحديد الكل" else "All", KeyStyle.SECONDARY) { listener.onEditPadAction(EditPadAction.SELECT_ALL, false) },
+            btn("▲") { listener.onEditPadAction(EditPadAction.UP, editSelectMode) },
+            btn(if (isAr) "تراجع" else "Undo", KeyStyle.SECONDARY) { listener.onEditPadAction(EditPadAction.UNDO, false) }
+        ), topMarginDp = 0)
+
+        addRow(listOf(
+            btn("◀") { listener.onEditPadAction(EditPadAction.LEFT, editSelectMode) },
+            btn(if (isAr) "تحديد" else "Select", if (editSelectMode) KeyStyle.ACCENT else KeyStyle.SECONDARY) {
+                editSelectMode = !editSelectMode
+                rebuildEditPadPanel()
+            },
+            btn("▶") { listener.onEditPadAction(EditPadAction.RIGHT, editSelectMode) }
+        ))
+
+        addRow(listOf(
+            btn(if (isAr) "بداية" else "Start", KeyStyle.SECONDARY) { listener.onEditPadAction(EditPadAction.HOME, editSelectMode) },
+            btn("▼") { listener.onEditPadAction(EditPadAction.DOWN, editSelectMode) },
+            btn(if (isAr) "نهاية" else "End", KeyStyle.SECONDARY) { listener.onEditPadAction(EditPadAction.END, editSelectMode) }
+        ))
+
+        addRow(listOf(
+            btn(if (isAr) "قص" else "Cut") { listener.onEditPadAction(EditPadAction.CUT, false); editSelectMode = false; rebuildEditPadPanel() },
+            btn(if (isAr) "نسخ" else "Copy") { listener.onEditPadAction(EditPadAction.COPY, false); editSelectMode = false; rebuildEditPadPanel() },
+            btn(if (isAr) "لصق" else "Paste") { listener.onEditPadAction(EditPadAction.PASTE, false) }
+        ))
+
+        addRow(listOf(
+            buildKeyView(KeySpec("ed_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY), palette, false, true),
+            btn(if (settings.language.isRtlScript) "أبج" else "ABC", KeyStyle.NORMAL) { activeDrawer = ActiveDrawer.KEYS; rebuildVisuals() },
+            buildKeyView(KeySpec("ed_enter", "↵", action = KeyAction.ENTER, style = KeyStyle.ACCENT), palette, false, true)
+        ), heightDp = 38, topMarginDp = 5)
+    }
+
+    /**
+     * 3-Column Floating Mini Calculator — compute expressions and insert results straight into any app.
+     */
+    private fun rebuildCalcPanel() {
+        val palette = activePalette()
+        calcPanel.removeAllViews()
+        val isAr = settings.language == KeyboardLanguage.ARABIC
+        val previewResult = MiniCalculatorEngine.evaluate(calcExpression)
+
+        val displayCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = roundedRect(palette.headerBg, palette.panelStroke, dp(1), dp(10))
+        }
+        val exprView = TextView(context).apply {
+            text = calcExpression.ifEmpty { "0" }
+            setTextColor(palette.keyText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.END
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.START
+        }
+        val resultView = TextView(context).apply {
+            text = if (previewResult != null) "= $previewResult" else ""
+            setTextColor(palette.handleColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.END
+            maxLines = 1
+        }
+        displayCard.addView(exprView)
+        displayCard.addView(resultView)
+        calcPanel.addView(displayCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(5)
+        })
+
+        fun cbtn(label: String, style: KeyStyle = KeyStyle.NORMAL, onClick: () -> Unit): TextView =
+            TextView(context).apply {
+                text = label
+                setTextColor(if (style == KeyStyle.ACCENT) palette.accentText else palette.keyText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length > 2) 11.5f else 15f)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background = keyStateDrawable(style, palette)
+                setOnClickListener {
+                    performKeyFeedback(this)
+                    onClick()
+                }
+            }
+
+        fun addRow(items: List<TextView>, topMarginDp: Int = 3) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = LAYOUT_DIRECTION_LTR
+            }
+            items.forEachIndexed { idx, v ->
+                row.addView(v, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    if (idx < items.lastIndex) marginEnd = dp(3)
+                })
+            }
+            calcPanel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (topMarginDp > 0) topMargin = dp(topMarginDp)
+            })
+        }
+
+        fun append(s: String) {
+            if (calcExpression.length < 32) {
+                calcExpression += s
+                rebuildCalcPanel()
+            }
+        }
+
+        addRow(listOf(cbtn("7") { append("7") }, cbtn("8") { append("8") }, cbtn("9") { append("9") }), topMarginDp = 0)
+        addRow(listOf(cbtn("4") { append("4") }, cbtn("5") { append("5") }, cbtn("6") { append("6") }))
+        addRow(listOf(cbtn("1") { append("1") }, cbtn("2") { append("2") }, cbtn("3") { append("3") }))
+        addRow(listOf(
+            cbtn(".") { append(".") },
+            cbtn("0") { append("0") },
+            cbtn("⌫", KeyStyle.SECONDARY) {
+                if (calcExpression.isNotEmpty()) {
+                    calcExpression = calcExpression.dropLast(1)
+                    rebuildCalcPanel()
+                }
+            }
+        ))
+        addRow(listOf(
+            cbtn("+", KeyStyle.SECONDARY) { append("+") },
+            cbtn("-", KeyStyle.SECONDARY) { append("-") },
+            cbtn("×", KeyStyle.SECONDARY) { append("×") }
+        ))
+        addRow(listOf(
+            cbtn("÷", KeyStyle.SECONDARY) { append("÷") },
+            cbtn("(", KeyStyle.SECONDARY) { append("(") },
+            cbtn(")", KeyStyle.SECONDARY) { append(")") }
+        ))
+        addRow(listOf(
+            cbtn("C", KeyStyle.SECONDARY) { calcExpression = ""; rebuildCalcPanel() },
+            cbtn("=", KeyStyle.SECONDARY) {
+                val res = MiniCalculatorEngine.evaluate(calcExpression)
+                if (res != null) {
+                    calcExpression = res
+                    rebuildCalcPanel()
+                }
+            },
+            cbtn(if (isAr) "إدراج" else "Insert", KeyStyle.ACCENT) {
+                val toInsert = MiniCalculatorEngine.evaluate(calcExpression) ?: calcExpression
+                if (toInsert.isNotEmpty()) {
+                    listener.onInsertCalculated(toInsert)
+                    calcExpression = ""
+                    activeDrawer = ActiveDrawer.KEYS
+                    rebuildVisuals()
+                }
+            }
+        ), topMarginDp = 5)
+    }
+
     private fun rebuildEmojiPanel() {
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         emojiPanel.removeAllViews()
 
-        // 3-column category tabs
         val tabsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = LAYOUT_DIRECTION_LTR
@@ -970,49 +1140,29 @@ class FloatingKeyboardView(
                 text = cat.icon
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 gravity = Gravity.CENTER
-                background = roundedRect(
-                    fill = if (idx == selectedEmojiCategory) palette.keyAccentBg else palette.keySecondaryBg,
-                    strokeColor = Color.TRANSPARENT,
-                    strokeWidthPx = 0,
-                    radiusPx = dp(8)
-                )
+                background = roundedRect(if (idx == selectedEmojiCategory) palette.keyAccentBg else palette.keySecondaryBg, Color.TRANSPARENT, 0, dp(8))
                 setOnClickListener {
                     performKeyFeedback(this)
                     selectedEmojiCategory = idx
                     rebuildEmojiPanel()
                 }
             }
-            val lp = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+            tabsRow.addView(tab, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
                 if (idx < EmojiCatalog.categories.lastIndex) marginEnd = dp(3)
-            }
-            tabsRow.addView(tab, lp)
+            })
         }
-        emojiPanel.addView(
-            tabsRow,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(5)
-            }
-        )
+        emojiPanel.addView(tabsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(5) })
 
-        // Scrollable 3-column emoji grid
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
-        val listContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LAYOUT_DIRECTION_LTR
-        }
+        val listContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; layoutDirection = LAYOUT_DIRECTION_LTR }
 
         val emojisToShow = buildList {
-            if (selectedEmojiCategory == 0 && recentEmojis.isNotEmpty()) {
-                addAll(recentEmojis.take(6))
-            }
+            if (selectedEmojiCategory == 0 && recentEmojis.isNotEmpty()) addAll(recentEmojis.take(6))
             addAll(EmojiCatalog.categories[selectedEmojiCategory].emojis)
         }.distinct()
 
         emojisToShow.chunked(3).forEachIndexed { rIdx, chunk ->
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = LAYOUT_DIRECTION_LTR
-            }
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR }
             for (c in 0 until 3) {
                 val emoji = chunk.getOrNull(c).orEmpty()
                 val cell = TextView(context).apply {
@@ -1027,37 +1177,19 @@ class FloatingKeyboardView(
                         }
                     }
                 }
-                val lp = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
-                    if (c < 2) marginEnd = dp(3)
-                }
-                row.addView(cell, lp)
+                row.addView(cell, LinearLayout.LayoutParams(0, dp(36), 1f).apply { if (c < 2) marginEnd = dp(3) })
             }
-            listContainer.addView(
-                row,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    if (rIdx > 0) topMargin = dp(3)
-                }
-            )
+            listContainer.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (rIdx > 0) topMargin = dp(3)
+            })
         }
         scroll.addView(listContainer)
-        emojiPanel.addView(
-            scroll,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220))
-        )
+        emojiPanel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)))
 
-        // Bottom 3-column bar: [Backspace] [Keys] [Enter]
-        val bottomRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = LAYOUT_DIRECTION_LTR
-        }
-        val backKey = buildKeyView(
-            KeySpec("emoji_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY),
-            palette,
-            isCompact = false,
-            isActionRow = true
-        )
+        val bottomRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR }
+        val backKey = buildKeyView(KeySpec("emoji_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY), palette, false, true)
         val returnToKeys = TextView(context).apply {
-            text = if (settings.language == KeyboardLanguage.ARABIC) "أبج" else "ABC"
+            text = if (settings.language.isRtlScript) "أبج" else "ABC"
             setTextColor(palette.keyText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(typeface, Typeface.BOLD)
@@ -1069,32 +1201,18 @@ class FloatingKeyboardView(
                 rebuildVisuals()
             }
         }
-        val enterKey = buildKeyView(
-            KeySpec("emoji_enter", "↵", action = KeyAction.ENTER, style = KeyStyle.ACCENT),
-            palette,
-            isCompact = false,
-            isActionRow = true
-        )
+        val enterKey = buildKeyView(KeySpec("emoji_enter", "↵", action = KeyAction.ENTER, style = KeyStyle.ACCENT), palette, false, true)
         bottomRow.addView(backKey, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
         bottomRow.addView(returnToKeys, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
         bottomRow.addView(enterKey, LinearLayout.LayoutParams(0, dp(38), 1f))
-        emojiPanel.addView(
-            bottomRow,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(5)
-            }
-        )
+        emojiPanel.addView(bottomRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
     }
 
     private fun rebuildClipboardPanel() {
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         clipboardPanel.removeAllViews()
 
-        // Top bar: title + Clear unpinned
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val title = TextView(context).apply {
             text = if (settings.language == KeyboardLanguage.ARABIC) "الحافظة" else "Clipboard"
             setTextColor(palette.handleColor)
@@ -1113,12 +1231,7 @@ class FloatingKeyboardView(
         }
         header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(clearBtn)
-        clipboardPanel.addView(
-            header,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(5)
-            }
-        )
+        clipboardPanel.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(5) })
 
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -1142,21 +1255,9 @@ class FloatingKeyboardView(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(8), dp(6), dp(6), dp(6))
-                    background = roundedRect(
-                        fill = palette.keyNormalBg,
-                        strokeColor = if (item.pinned) palette.handleColor else palette.panelStroke,
-                        strokeWidthPx = dp(1),
-                        radiusPx = dp(9)
-                    )
-                    setOnClickListener {
-                        performKeyFeedback(this)
-                        listener.onPasteClip(item.text)
-                    }
-                    setOnLongClickListener {
-                        performKeyFeedback(this)
-                        listener.onTogglePinClip(item.id)
-                        true
-                    }
+                    background = roundedRect(palette.keyNormalBg, if (item.pinned) palette.handleColor else palette.panelStroke, dp(1), dp(9))
+                    setOnClickListener { performKeyFeedback(this); listener.onPasteClip(item.text) }
+                    setOnLongClickListener { performKeyFeedback(this); listener.onTogglePinClip(item.id); true }
                 }
                 val txt = TextView(context).apply {
                     text = if (item.pinned) "📌 ${item.text}" else item.text
@@ -1170,19 +1271,13 @@ class FloatingKeyboardView(
                     setTextColor(palette.keySubText)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     setPadding(dp(6), dp(2), dp(2), dp(2))
-                    setOnClickListener {
-                        performKeyFeedback(this)
-                        listener.onDeleteClip(item.id)
-                    }
+                    setOnClickListener { performKeyFeedback(this); listener.onDeleteClip(item.id) }
                 }
                 row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(del)
-                list.addView(
-                    row,
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        if (idx > 0) topMargin = dp(4)
-                    }
-                )
+                list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    if (idx > 0) topMargin = dp(4)
+                })
             }
         }
         scroll.addView(list)
@@ -1201,18 +1296,10 @@ class FloatingKeyboardView(
                 rebuildVisuals()
             }
         }
-        clipboardPanel.addView(
-            backBtn,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)).apply { topMargin = dp(5) }
-        )
+        clipboardPanel.addView(backBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)).apply { topMargin = dp(5) })
     }
 
-    private fun styleModeChip(
-        chip: TextView,
-        palette: KeyboardThemePalette,
-        highlighted: Boolean,
-        radius: Int
-    ) {
+    private fun styleModeChip(chip: TextView, palette: KeyboardThemePalette, highlighted: Boolean, radius: Int) {
         val strokeColor = if (settings.keyShape == KeyShape.OUTLINED) palette.panelStroke else Color.TRANSPARENT
         val strokeWidth = if (settings.keyShape == KeyShape.OUTLINED) dp(1) else 0
         chip.background = roundedRect(
@@ -1226,7 +1313,7 @@ class FloatingKeyboardView(
 
     private fun rebuildKeysOnly() {
         keysContainer.removeAllViews()
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         val rows = KeyboardLayouts.buildRows(
             language = settings.language,
             mode = settings.layoutMode,
@@ -1285,7 +1372,6 @@ class FloatingKeyboardView(
 
         val textColor = if (keySpec.style == KeyStyle.ACCENT) palette.accentText else palette.keyText
 
-        // Crisp vector icons for Enter, Backspace, and Shift
         when (keySpec.action) {
             KeyAction.ENTER -> {
                 val iconRes = when (enterIconType) {
@@ -1347,10 +1433,7 @@ class FloatingKeyboardView(
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                 }
-                container.addView(
-                    labelView,
-                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER)
-                )
+                container.addView(labelView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER))
             }
         }
 
@@ -1362,15 +1445,10 @@ class FloatingKeyboardView(
                 includeFontPadding = false
                 setPadding(dp(3), dp(1), dp(3), 0)
             }
-            container.addView(
-                subView,
-                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
-            )
+            container.addView(subView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
         }
 
-        // Touch & Gesture handling
         when {
-            // Backspace: tap = char delete, hold = repeat delete, swipe left = delete whole word
             keySpec.action == KeyAction.BACKSPACE -> {
                 var downX = 0f
                 var swipedWord = false
@@ -1386,8 +1464,7 @@ class FloatingKeyboardView(
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            val dx = event.rawX - downX
-                            if (!swipedWord && dx <= -dp(26)) {
+                            if (!swipedWord && (event.rawX - downX) <= -dp(26)) {
                                 swipedWord = true
                                 stopBackspaceRepeat()
                                 performKeyFeedback(v)
@@ -1399,9 +1476,7 @@ class FloatingKeyboardView(
                             v.isPressed = false
                             val wasRepeating = backspaceRepeatFired
                             stopBackspaceRepeat()
-                            if (!swipedWord && !wasRepeating) {
-                                listener.onKeyPressed(keySpec)
-                            }
+                            if (!swipedWord && !wasRepeating) listener.onKeyPressed(keySpec)
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
@@ -1414,7 +1489,6 @@ class FloatingKeyboardView(
                 }
             }
 
-            // Spacebar: tap = space, horizontal swipe = precision cursor movement
             keySpec.action == KeyAction.SPACE -> {
                 var downX = 0f
                 var lastStepX = 0f
@@ -1430,10 +1504,7 @@ class FloatingKeyboardView(
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            val totalDx = event.rawX - downX
-                            if (!cursorSwiped && abs(totalDx) > dp(14)) {
-                                cursorSwiped = true
-                            }
+                            if (!cursorSwiped && abs(event.rawX - downX) > dp(14)) cursorSwiped = true
                             if (cursorSwiped) {
                                 val deltaPx = event.rawX - lastStepX
                                 if (abs(deltaPx) >= stepPx) {
@@ -1464,17 +1535,21 @@ class FloatingKeyboardView(
                 }
             }
 
-            // Keys with secondary long-press characters
+            // Keys with secondary characters: supports BOTH Flick-Up (instant 1st secondary) AND Long-Press (picker)
             keySpec.longPressVariants.isNotEmpty() -> {
-                var longPressTriggered = false
+                var triggered = false
+                var downY = 0f
                 var longPressTask: Runnable? = null
+                val flickThresholdPx = dp(22).toFloat()
+
                 container.setOnTouchListener { v, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
-                            longPressTriggered = false
+                            triggered = false
+                            downY = event.rawY
                             val task = Runnable {
-                                longPressTriggered = true
+                                triggered = true
                                 v.isPressed = false
                                 performKeyFeedback(v)
                                 if (keySpec.longPressVariants.size == 1) {
@@ -1491,11 +1566,24 @@ class FloatingKeyboardView(
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            val inside = event.x >= 0 && event.x <= v.width && event.y >= 0 && event.y <= v.height
-                            if (!inside && !longPressTriggered) {
+                            if (!triggered && settings.flickUpEnabled && (event.rawY - downY) <= -flickThresholdPx) {
+                                // Instant Flick-Up commits first secondary character without waiting!
+                                triggered = true
                                 longPressTask?.let { handler.removeCallbacks(it) }
                                 longPressTask = null
                                 v.isPressed = false
+                                dismissPopup()
+                                performKeyFeedback(v)
+                                val ch = keySpec.longPressVariants[0]
+                                showCommitFlash(v, ch)
+                                listener.onVariantSelected(ch)
+                            } else if (!triggered) {
+                                val inside = event.x >= 0 && event.x <= v.width && event.y >= 0 && event.y <= v.height
+                                if (!inside) {
+                                    longPressTask?.let { handler.removeCallbacks(it) }
+                                    longPressTask = null
+                                    v.isPressed = false
+                                }
                             }
                             true
                         }
@@ -1504,7 +1592,7 @@ class FloatingKeyboardView(
                             longPressTask = null
                             val wasPressed = v.isPressed
                             v.isPressed = false
-                            if (!longPressTriggered && wasPressed) {
+                            if (!triggered && wasPressed) {
                                 dismissPopup()
                                 performKeyFeedback(v)
                                 listener.onKeyPressed(keySpec)
@@ -1534,8 +1622,6 @@ class FloatingKeyboardView(
         return container
     }
 
-    private var backspaceRepeatFired = false
-
     private fun startBackspaceRepeat(keySpec: KeySpec) {
         stopBackspaceRepeat()
         backspaceRepeatFired = false
@@ -1557,7 +1643,7 @@ class FloatingKeyboardView(
 
     private fun showCommitFlash(anchor: View, text: String) {
         flashHideRunnable?.let { handler.removeCallbacks(it) }
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         flashBadge.text = text
         flashBadge.setTextColor(palette.accentText)
         flashBadge.background = roundedRect(palette.keyAccentBg, palette.panelStroke, dp(1), dp(12))
@@ -1581,21 +1667,12 @@ class FloatingKeyboardView(
     }
 
     private fun showVariantPopup(anchor: View, variants: List<String>) {
-        val palette = settings.resolvePalette()
+        val palette = activePalette()
         popupOverlay.removeAllViews()
-        popupOverlay.background = roundedRect(
-            fill = palette.popupBg,
-            strokeColor = palette.handleColor,
-            strokeWidthPx = dp(1),
-            radiusPx = dp(12)
-        )
+        popupOverlay.background = roundedRect(palette.popupBg, palette.handleColor, dp(1), dp(12))
 
-        val chunks = variants.chunked(KeyboardLayouts.COLUMNS)
-        chunks.forEachIndexed { rIdx, rowChars ->
-            val rowLayout = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = LAYOUT_DIRECTION_LTR
-            }
+        variants.chunked(KeyboardLayouts.COLUMNS).forEachIndexed { rIdx, rowChars ->
+            val rowLayout = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR }
             rowChars.forEachIndexed { cIdx, ch ->
                 val btn = TextView(context).apply {
                     text = ch
@@ -1609,18 +1686,13 @@ class FloatingKeyboardView(
                         listener.onVariantSelected(ch)
                     }
                 }
-                val lp = LinearLayout.LayoutParams(dp(44), dp(36)).apply {
+                rowLayout.addView(btn, LinearLayout.LayoutParams(dp(44), dp(36)).apply {
                     if (cIdx < rowChars.lastIndex) marginEnd = dp(4)
-                }
-                rowLayout.addView(btn, lp)
+                })
             }
-            val rowLp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
+            popupOverlay.addView(rowLayout, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (rIdx > 0) topMargin = dp(4)
-            }
-            popupOverlay.addView(rowLayout, rowLp)
+            })
         }
 
         popupOverlay.visibility = View.VISIBLE
@@ -1639,17 +1711,10 @@ class FloatingKeyboardView(
 
         val popupW = popupOverlay.measuredWidth
         val popupH = popupOverlay.measuredHeight
-        val targetX = relX + (anchor.width - popupW) / 2f
-        val targetY = relY - popupH - dp(8)
-
         val pt = FloatingPositioner.clamp(
-            x = targetX,
-            y = targetY,
-            panelWidth = popupW,
-            panelHeight = popupH,
-            containerWidth = width,
-            containerHeight = height,
-            marginPx = dp(6)
+            relX + (anchor.width - popupW) / 2f,
+            relY - popupH - dp(8),
+            popupW, popupH, width, height, dp(6)
         )
         popupOverlay.x = pt.x
         popupOverlay.y = pt.y
@@ -1715,39 +1780,28 @@ class FloatingKeyboardView(
                 val shadowColor = ColorUtils.blendARGB(normalColor, Color.BLACK, 0.35f)
                 val baseShadow = roundedRect(shadowColor, Color.TRANSPARENT, 0, radius)
                 val topCap = roundedRect(normalColor, palette.panelStroke, dp(1), radius)
-                LayerDrawable(arrayOf(baseShadow, topCap)).apply {
-                    setLayerInset(1, 0, 0, 0, dp(3))
-                }
+                LayerDrawable(arrayOf(baseShadow, topCap)).apply { setLayerInset(1, 0, 0, 0, dp(3)) }
             }
             else -> roundedRect(normalColor, Color.TRANSPARENT, 0, radius)
         }
 
         val pressedDrawable: Drawable = roundedRect(pressedColor, palette.handleColor, dp(1), radius)
-
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressedDrawable)
             addState(intArrayOf(), normalDrawable)
         }
     }
 
-    private fun roundedRect(
-        fill: Int,
-        strokeColor: Int,
-        strokeWidthPx: Int,
-        radiusPx: Int
-    ): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = radiusPx.toFloat()
-        setColor(fill)
-        if (strokeWidthPx > 0 && strokeColor != Color.TRANSPARENT) {
-            setStroke(strokeWidthPx, strokeColor)
+    private fun roundedRect(fill: Int, strokeColor: Int, strokeWidthPx: Int, radiusPx: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx.toFloat()
+            setColor(fill)
+            if (strokeWidthPx > 0 && strokeColor != Color.TRANSPARENT) {
+                setStroke(strokeWidthPx, strokeColor)
+            }
         }
-    }
 
     private fun dp(value: Int): Int =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value.toFloat(),
-            resources.displayMetrics
-        ).toInt()
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 }

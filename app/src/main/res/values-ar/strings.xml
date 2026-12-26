@@ -76,11 +76,40 @@
     <string name="setting_suggestions">إظهار شريط اقتراحات الكلمات (3 كلمات)</string>
     <string name="setting_emoji">إظهار زر ولوحة الإيموجي</string>
     <string name="setting_auto_return_sym">العودة التلقائية للحروف من 123 بعد المسافة</string>
+    <string name="setting_flick_up">السحب لأعلى لكتابة الحرف الثانوي فوراً</string>
+    <string name="setting_edge_peek">لسان طيّ جانبي شفاف على حافة الشاشة</string>
+    <string name="setting_auto_expand_shortcuts">توسيع اختصارات النص تلقائياً عند المسافة</string>
+    <string name="setting_auto_day_night">التبديل التلقائي للثيم حسب الوضع الليلي للهاتف</string>
+    <string name="btn_choose_day_night">اختيار ثيم النهار وثيم الليل</string>
+    <string name="day_night_dialog_title">ثيم النهار وثيم الليل التلقائي</string>
+    <string name="day_theme_label">ثيم النهار (فاتح)</string>
+    <string name="night_theme_label">ثيم الليل (داكن)</string>
     <string name="setting_reset_pos">إعادة ضبط موقع الكيبورد</string>
     <string name="pos_reset_done">تمت إعادة ضبط موقع الكيبورد العائم</string>
 
+    <string name="languages_title">اللغات المفعّلة على الكيبورد</string>
+    <string name="languages_desc">اختر اللغات التي تظهر عند الضغط على أيقونة الكرة الأرضية</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ku">کوردی (السورانية)</string>
+    <string name="lang_fa">فارسی</string>
+    <string name="lang_tr">التركية (TR)</string>
+    <string name="lang_fr">الفرنسية (FR)</string>
+
+    <string name="shortcuts_title">اختصارات النص التلقائية (Snippets)</string>
+    <string name="shortcuts_desc">اكتب اختصاراً قصيراً ثم مسافة ليتم استبداله تلقائياً بعبارة كاملة أو بريدك الإلكتروني</string>
+    <string name="btn_add_shortcut">+ إضافة اختصار</string>
+    <string name="shortcut_dialog_title">إضافة اختصار نصي</string>
+    <string name="shortcut_trigger_hint">الاختصار (مثلاً: @@ أو سل)</string>
+    <string name="shortcut_expansion_hint">النص الكامل بعد التوسيع</string>
+
+    <string name="btn_swap_mode_off">تبديل أماكن الأزرار: إيقاف</string>
+    <string name="btn_swap_mode_on">وضع التبديل نشط — اختر زرّين</string>
+    <string name="swap_select_second">اختر الآن الزر الثاني لتبديله مع «%1$s»</string>
+    <string name="swap_done">تم تبديل الزرّين بنجاح</string>
+
     <string name="backup_title">النسخ الاحتياطي والاستعادة (JSON)</string>
-    <string name="backup_desc">صدّر تخصيصات الأزرار والحروف الثانوية والثيمات كملف احتياطي أو استعدها في أي وقت</string>
+    <string name="backup_desc">صدّر تخصيصات الأزرار والحروف الثانوية والاختصارات والثيمات كملف احتياطي أو استعدها في أي وقت</string>
     <string name="btn_export">تصدير JSON</string>
     <string name="btn_import">استيراد JSON</string>
     <string name="export_done">تم تصدير النسخة الاحتياطية بنجاح</string>
@@ -88,14 +117,18 @@
     <string name="import_failed">تعذّر قراءة ملف النسخة الاحتياطية</string>
 
     <string name="key_editor_title">تغيير الأزرار والحروف الثانوية (الضغط المستمر)</string>
-    <string name="key_editor_desc">اضغط على أي زر لتغيير حرفه الأساسي وحروفه الثانوية التي تظهر بالضغط المستمر (تظهر أعلى كل زر)</string>
+    <string name="key_editor_desc">اضغط على أي زر لتعديل حرفه الأساسي والثانوي، أو فعّل وضع التبديل لتبديل أماكن أي زرّين</string>
     <string name="editor_tab_ar">العربية</string>
     <string name="editor_tab_en">English</string>
+    <string name="editor_tab_ku">کوردی</string>
+    <string name="editor_tab_fa">فارسی</string>
+    <string name="editor_tab_tr">TR</string>
+    <string name="editor_tab_fr">FR</string>
     <string name="editor_tab_sym">123</string>
     <string name="editor_dialog_title">تعديل المفتاح</string>
     <string name="editor_primary_section">الحرف الأساسي (عند الضغط العادي)</string>
     <string name="editor_label_hint">الحرف أو الرمز أو الإيموجي الأساسي</string>
-    <string name="editor_secondary_section">الحروف الثانوية (عند الضغط المستمر)</string>
+    <string name="editor_secondary_section">الحروف الثانوية (الضغط المستمر / السحب لأعلى)</string>
     <string name="editor_secondary_empty">لا توجد حروف ثانوية — أضف من الأسفل أو اختر من الاختصارات</string>
     <string name="editor_add_secondary_hint">أضف حرفاً أو رمزاً أو إيموجي (افصل بمسافة)</string>
     <string name="editor_add_btn">+ إضافة</string>

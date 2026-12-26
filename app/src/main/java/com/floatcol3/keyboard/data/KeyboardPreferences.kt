@@ -6,6 +6,7 @@ import com.floatcol3.keyboard.engine.ClipboardStore
 import com.floatcol3.keyboard.model.ArabicOrder
 import com.floatcol3.keyboard.model.CustomKeyOverride
 import com.floatcol3.keyboard.model.KeyShape
+import com.floatcol3.keyboard.model.KeySpec
 import com.floatcol3.keyboard.model.KeyboardLanguage
 import com.floatcol3.keyboard.model.KeyboardSettings
 import com.floatcol3.keyboard.model.KeyboardTheme
@@ -18,43 +19,66 @@ class KeyboardPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun load(): KeyboardSettings = KeyboardSettings(
-        language = runCatching {
-            KeyboardLanguage.valueOf(prefs.getString(KEY_LANGUAGE, KeyboardLanguage.ARABIC.name)!!)
-        }.getOrDefault(KeyboardLanguage.ARABIC),
-        layoutMode = runCatching {
-            LayoutMode.valueOf(prefs.getString(KEY_LAYOUT_MODE, LayoutMode.DIRECT_3COL.name)!!)
-        }.getOrDefault(LayoutMode.DIRECT_3COL),
-        arabicOrder = runCatching {
-            ArabicOrder.valueOf(prefs.getString(KEY_ARABIC_ORDER, ArabicOrder.ALPHABETICAL.name)!!)
-        }.getOrDefault(ArabicOrder.ALPHABETICAL),
-        theme = KeyboardTheme.fromKey(prefs.getString(KEY_THEME, KeyboardTheme.SLATE.key)),
-        keyShape = KeyShape.fromKey(prefs.getString(KEY_SHAPE, KeyShape.ROUNDED.key)),
-        keyHeightDp = prefs.getInt(KEY_HEIGHT_DP, 34).coerceIn(28, 46),
-        keyTextSizeSp = prefs.getInt(KEY_TEXT_SIZE_SP, 16).coerceIn(12, 22),
-        boldKeys = prefs.getBoolean(KEY_BOLD_KEYS, false),
-        widthDp = prefs.getInt(KEY_WIDTH_DP, 188).coerceIn(156, 248),
-        opacityPercent = prefs.getInt(KEY_OPACITY, 95).coerceIn(60, 100),
-        longPressDelayMs = prefs.getInt(KEY_LONG_PRESS_MS, 350).coerceIn(200, 650),
-        hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true),
-        hapticStrength = prefs.getInt(KEY_HAPTIC_STRENGTH, 50).coerceIn(10, 100),
-        soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, false),
-        snapToEdges = prefs.getBoolean(KEY_SNAP, true),
-        emojiEnabled = prefs.getBoolean(KEY_EMOJI_ENABLED, true),
-        suggestionsEnabled = prefs.getBoolean(KEY_SUGGESTIONS_ENABLED, true),
-        autoReturnFromSymbols = prefs.getBoolean(KEY_AUTO_RETURN_SYM, true),
-        customPanelColor = prefs.getInt(KEY_CUSTOM_PANEL, 0xFFF8FAFC.toInt()),
-        customKeyColor = prefs.getInt(KEY_CUSTOM_KEY, 0xFFFFFFFF.toInt()),
-        customAccentColor = prefs.getInt(KEY_CUSTOM_ACCENT, 0xFF0284C7.toInt()),
-        posX = prefs.getFloat(KEY_POS_X, -1f),
-        posY = prefs.getFloat(KEY_POS_Y, -1f),
-        customKeys = loadCustomKeys()
-    )
+    fun load(): KeyboardSettings {
+        val enabled = loadEnabledLanguages()
+        val savedLang = KeyboardLanguage.fromName(prefs.getString(KEY_LANGUAGE, KeyboardLanguage.ARABIC.name))
+        val activeLang = if (savedLang in enabled) savedLang else enabled.first()
+
+        return KeyboardSettings(
+            language = activeLang,
+            enabledLanguages = enabled,
+            layoutMode = runCatching {
+                LayoutMode.valueOf(prefs.getString(KEY_LAYOUT_MODE, LayoutMode.DIRECT_3COL.name)!!)
+            }.getOrDefault(LayoutMode.DIRECT_3COL),
+            arabicOrder = runCatching {
+                ArabicOrder.valueOf(prefs.getString(KEY_ARABIC_ORDER, ArabicOrder.ALPHABETICAL.name)!!)
+            }.getOrDefault(ArabicOrder.ALPHABETICAL),
+            theme = KeyboardTheme.fromKey(prefs.getString(KEY_THEME, KeyboardTheme.SLATE.key)),
+            autoDayNightTheme = prefs.getBoolean(KEY_AUTO_DAY_NIGHT, false),
+            dayTheme = KeyboardTheme.fromKey(prefs.getString(KEY_DAY_THEME, KeyboardTheme.PAPER.key)),
+            nightTheme = KeyboardTheme.fromKey(prefs.getString(KEY_NIGHT_THEME, KeyboardTheme.SLATE.key)),
+            keyShape = KeyShape.fromKey(prefs.getString(KEY_SHAPE, KeyShape.ROUNDED.key)),
+            keyHeightDp = prefs.getInt(KEY_HEIGHT_DP, 34).coerceIn(28, 46),
+            keyTextSizeSp = prefs.getInt(KEY_TEXT_SIZE_SP, 16).coerceIn(12, 22),
+            boldKeys = prefs.getBoolean(KEY_BOLD_KEYS, false),
+            widthDp = prefs.getInt(KEY_WIDTH_DP, 188).coerceIn(156, 248),
+            opacityPercent = prefs.getInt(KEY_OPACITY, 95).coerceIn(60, 100),
+            longPressDelayMs = prefs.getInt(KEY_LONG_PRESS_MS, 350).coerceIn(200, 650),
+            flickUpEnabled = prefs.getBoolean(KEY_FLICK_UP, true),
+            edgePeekCollapsed = prefs.getBoolean(KEY_EDGE_PEEK, false),
+            hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true),
+            hapticStrength = prefs.getInt(KEY_HAPTIC_STRENGTH, 50).coerceIn(10, 100),
+            soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, false),
+            snapToEdges = prefs.getBoolean(KEY_SNAP, true),
+            emojiEnabled = prefs.getBoolean(KEY_EMOJI_ENABLED, true),
+            suggestionsEnabled = prefs.getBoolean(KEY_SUGGESTIONS_ENABLED, true),
+            autoReturnFromSymbols = prefs.getBoolean(KEY_AUTO_RETURN_SYM, true),
+            autoExpandShortcuts = prefs.getBoolean(KEY_AUTO_EXPAND_SHORTCUTS, true),
+            customPanelColor = prefs.getInt(KEY_CUSTOM_PANEL, 0xFFF8FAFC.toInt()),
+            customKeyColor = prefs.getInt(KEY_CUSTOM_KEY, 0xFFFFFFFF.toInt()),
+            customAccentColor = prefs.getInt(KEY_CUSTOM_ACCENT, 0xFF0284C7.toInt()),
+            posX = prefs.getFloat(KEY_POS_X, -1f),
+            posY = prefs.getFloat(KEY_POS_Y, -1f),
+            landPosX = prefs.getFloat(KEY_LAND_POS_X, -1f),
+            landPosY = prefs.getFloat(KEY_LAND_POS_Y, -1f),
+            customKeys = loadCustomKeys(),
+            textShortcuts = loadTextShortcuts()
+        )
+    }
 
     fun saveLanguage(language: KeyboardLanguage) = prefs.edit().putString(KEY_LANGUAGE, language.name).apply()
+
+    fun saveEnabledLanguages(languages: List<KeyboardLanguage>) {
+        val clean = languages.distinct().ifEmpty { listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH) }
+        prefs.edit().putString(KEY_ENABLED_LANGS, clean.joinToString(",") { it.name }).apply()
+    }
+
     fun saveLayoutMode(mode: LayoutMode) = prefs.edit().putString(KEY_LAYOUT_MODE, mode.name).apply()
     fun saveArabicOrder(order: ArabicOrder) = prefs.edit().putString(KEY_ARABIC_ORDER, order.name).apply()
     fun saveTheme(theme: KeyboardTheme) = prefs.edit().putString(KEY_THEME, theme.key).apply()
+    fun saveAutoDayNight(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_DAY_NIGHT, enabled).apply()
+    fun saveDayTheme(theme: KeyboardTheme) = prefs.edit().putString(KEY_DAY_THEME, theme.key).apply()
+    fun saveNightTheme(theme: KeyboardTheme) = prefs.edit().putString(KEY_NIGHT_THEME, theme.key).apply()
     fun saveKeyShape(shape: KeyShape) = prefs.edit().putString(KEY_SHAPE, shape.key).apply()
     fun saveKeyHeightDp(heightDp: Int) = prefs.edit().putInt(KEY_HEIGHT_DP, heightDp.coerceIn(28, 46)).apply()
     fun saveKeyTextSizeSp(sizeSp: Int) = prefs.edit().putInt(KEY_TEXT_SIZE_SP, sizeSp.coerceIn(12, 22)).apply()
@@ -62,6 +86,8 @@ class KeyboardPreferences(context: Context) {
     fun saveWidthDp(widthDp: Int) = prefs.edit().putInt(KEY_WIDTH_DP, widthDp.coerceIn(156, 248)).apply()
     fun saveOpacityPercent(opacity: Int) = prefs.edit().putInt(KEY_OPACITY, opacity.coerceIn(60, 100)).apply()
     fun saveLongPressDelayMs(delayMs: Int) = prefs.edit().putInt(KEY_LONG_PRESS_MS, delayMs.coerceIn(200, 650)).apply()
+    fun saveFlickUpEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_FLICK_UP, enabled).apply()
+    fun saveEdgePeekCollapsed(enabled: Boolean) = prefs.edit().putBoolean(KEY_EDGE_PEEK, enabled).apply()
     fun saveHapticEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
     fun saveHapticStrength(strength: Int) = prefs.edit().putInt(KEY_HAPTIC_STRENGTH, strength.coerceIn(10, 100)).apply()
     fun saveSoundEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply()
@@ -69,6 +95,7 @@ class KeyboardPreferences(context: Context) {
     fun saveEmojiEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_EMOJI_ENABLED, enabled).apply()
     fun saveSuggestionsEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SUGGESTIONS_ENABLED, enabled).apply()
     fun saveAutoReturnFromSymbols(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_RETURN_SYM, enabled).apply()
+    fun saveAutoExpandShortcuts(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_EXPAND_SHORTCUTS, enabled).apply()
 
     fun saveCustomColors(panelColor: Int, keyColor: Int, accentColor: Int) {
         prefs.edit()
@@ -78,12 +105,21 @@ class KeyboardPreferences(context: Context) {
             .apply()
     }
 
-    fun savePosition(x: Float, y: Float) {
-        prefs.edit().putFloat(KEY_POS_X, x).putFloat(KEY_POS_Y, y).apply()
+    fun savePosition(x: Float, y: Float, isLandscape: Boolean = false) {
+        if (isLandscape) {
+            prefs.edit().putFloat(KEY_LAND_POS_X, x).putFloat(KEY_LAND_POS_Y, y).apply()
+        } else {
+            prefs.edit().putFloat(KEY_POS_X, x).putFloat(KEY_POS_Y, y).apply()
+        }
     }
 
     fun resetPosition() {
-        prefs.edit().putFloat(KEY_POS_X, -1f).putFloat(KEY_POS_Y, -1f).apply()
+        prefs.edit()
+            .putFloat(KEY_POS_X, -1f)
+            .putFloat(KEY_POS_Y, -1f)
+            .putFloat(KEY_LAND_POS_X, -1f)
+            .putFloat(KEY_LAND_POS_Y, -1f)
+            .apply()
     }
 
     fun setCustomKey(keyId: String, override: CustomKeyOverride?) {
@@ -92,8 +128,74 @@ class KeyboardPreferences(context: Context) {
         saveCustomKeys(map)
     }
 
+    /**
+     * Atomically swaps primary label/output and secondary long-press characters between two keys.
+     */
+    fun swapKeys(keyA: KeySpec, keyB: KeySpec) {
+        if (keyA.id == keyB.id) return
+        val map = loadCustomKeys().toMutableMap()
+        map[keyA.id] = CustomKeyOverride(
+            label = keyB.label,
+            output = keyB.output,
+            longPressVariants = keyB.longPressVariants
+        )
+        map[keyB.id] = CustomKeyOverride(
+            label = keyA.label,
+            output = keyA.output,
+            longPressVariants = keyA.longPressVariants
+        )
+        saveCustomKeys(map)
+    }
+
     fun resetAllCustomKeys() {
         prefs.edit().remove(KEY_CUSTOM_KEYS).apply()
+    }
+
+    // --- Text Shortcuts ---
+    fun putTextShortcut(trigger: String, expansion: String) {
+        val t = trigger.trim()
+        val e = expansion.trim()
+        if (t.isEmpty() || e.isEmpty()) return
+        val map = loadTextShortcuts().toMutableMap()
+        map[t] = e
+        saveTextShortcuts(map)
+    }
+
+    fun removeTextShortcut(trigger: String) {
+        val map = loadTextShortcuts().toMutableMap()
+        map.remove(trigger)
+        saveTextShortcuts(map)
+    }
+
+    private fun loadTextShortcuts(): Map<String, String> {
+        if (!prefs.contains(KEY_SHORTCUTS_JSON)) return KeyboardSettings.DEFAULT_SHORTCUTS
+        val raw = prefs.getString(KEY_SHORTCUTS_JSON, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = linkedMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k, "")
+                if (k.isNotEmpty() && v.isNotEmpty()) result[k] = v
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveTextShortcuts(map: Map<String, String>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        prefs.edit().putString(KEY_SHORTCUTS_JSON, obj.toString()).apply()
+    }
+
+    private fun loadEnabledLanguages(): List<KeyboardLanguage> {
+        val raw = prefs.getString(KEY_ENABLED_LANGS, null)
+            ?: return listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH)
+        val parsed = raw.split(",")
+            .mapNotNull { name -> KeyboardLanguage.entries.firstOrNull { it.name == name.trim() } }
+            .distinct()
+        return parsed.ifEmpty { listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH) }
     }
 
     // --- Clipboard persistence ---
@@ -173,11 +275,15 @@ class KeyboardPreferences(context: Context) {
     fun exportBackupJson(): String {
         val s = load()
         val root = JSONObject()
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("language", s.language.name)
+        root.put("enabledLanguages", s.enabledLanguages.joinToString(",") { it.name })
         root.put("layoutMode", s.layoutMode.name)
         root.put("arabicOrder", s.arabicOrder.name)
         root.put("theme", s.theme.key)
+        root.put("autoDayNightTheme", s.autoDayNightTheme)
+        root.put("dayTheme", s.dayTheme.key)
+        root.put("nightTheme", s.nightTheme.key)
         root.put("keyShape", s.keyShape.key)
         root.put("keyHeightDp", s.keyHeightDp)
         root.put("keyTextSizeSp", s.keyTextSizeSp)
@@ -185,6 +291,8 @@ class KeyboardPreferences(context: Context) {
         root.put("widthDp", s.widthDp)
         root.put("opacityPercent", s.opacityPercent)
         root.put("longPressDelayMs", s.longPressDelayMs)
+        root.put("flickUpEnabled", s.flickUpEnabled)
+        root.put("edgePeekCollapsed", s.edgePeekCollapsed)
         root.put("hapticEnabled", s.hapticEnabled)
         root.put("hapticStrength", s.hapticStrength)
         root.put("soundEnabled", s.soundEnabled)
@@ -192,10 +300,14 @@ class KeyboardPreferences(context: Context) {
         root.put("emojiEnabled", s.emojiEnabled)
         root.put("suggestionsEnabled", s.suggestionsEnabled)
         root.put("autoReturnFromSymbols", s.autoReturnFromSymbols)
+        root.put("autoExpandShortcuts", s.autoExpandShortcuts)
         root.put("customPanelColor", s.customPanelColor)
         root.put("customKeyColor", s.customKeyColor)
         root.put("customAccentColor", s.customAccentColor)
         root.put("customKeys", serializeCustomKeys(s.customKeys))
+        val scObj = JSONObject()
+        s.textShortcuts.forEach { (k, v) -> scObj.put(k, v) }
+        root.put("textShortcuts", scObj)
         return root.toString(2)
     }
 
@@ -203,9 +315,13 @@ class KeyboardPreferences(context: Context) {
         val root = JSONObject(rawJson)
         val ed = prefs.edit()
         root.optString("language").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_LANGUAGE, it) }
+        root.optString("enabledLanguages").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_ENABLED_LANGS, it) }
         root.optString("layoutMode").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_LAYOUT_MODE, it) }
         root.optString("arabicOrder").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_ARABIC_ORDER, it) }
         root.optString("theme").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_THEME, it) }
+        if (root.has("autoDayNightTheme")) ed.putBoolean(KEY_AUTO_DAY_NIGHT, root.getBoolean("autoDayNightTheme"))
+        root.optString("dayTheme").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_DAY_THEME, it) }
+        root.optString("nightTheme").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_NIGHT_THEME, it) }
         root.optString("keyShape").takeIf { it.isNotEmpty() }?.let { ed.putString(KEY_SHAPE, it) }
         if (root.has("keyHeightDp")) ed.putInt(KEY_HEIGHT_DP, root.getInt("keyHeightDp").coerceIn(28, 46))
         if (root.has("keyTextSizeSp")) ed.putInt(KEY_TEXT_SIZE_SP, root.getInt("keyTextSizeSp").coerceIn(12, 22))
@@ -213,6 +329,8 @@ class KeyboardPreferences(context: Context) {
         if (root.has("widthDp")) ed.putInt(KEY_WIDTH_DP, root.getInt("widthDp").coerceIn(156, 248))
         if (root.has("opacityPercent")) ed.putInt(KEY_OPACITY, root.getInt("opacityPercent").coerceIn(60, 100))
         if (root.has("longPressDelayMs")) ed.putInt(KEY_LONG_PRESS_MS, root.getInt("longPressDelayMs").coerceIn(200, 650))
+        if (root.has("flickUpEnabled")) ed.putBoolean(KEY_FLICK_UP, root.getBoolean("flickUpEnabled"))
+        if (root.has("edgePeekCollapsed")) ed.putBoolean(KEY_EDGE_PEEK, root.getBoolean("edgePeekCollapsed"))
         if (root.has("hapticEnabled")) ed.putBoolean(KEY_HAPTIC, root.getBoolean("hapticEnabled"))
         if (root.has("hapticStrength")) ed.putInt(KEY_HAPTIC_STRENGTH, root.getInt("hapticStrength").coerceIn(10, 100))
         if (root.has("soundEnabled")) ed.putBoolean(KEY_SOUND_ENABLED, root.getBoolean("soundEnabled"))
@@ -220,11 +338,12 @@ class KeyboardPreferences(context: Context) {
         if (root.has("emojiEnabled")) ed.putBoolean(KEY_EMOJI_ENABLED, root.getBoolean("emojiEnabled"))
         if (root.has("suggestionsEnabled")) ed.putBoolean(KEY_SUGGESTIONS_ENABLED, root.getBoolean("suggestionsEnabled"))
         if (root.has("autoReturnFromSymbols")) ed.putBoolean(KEY_AUTO_RETURN_SYM, root.getBoolean("autoReturnFromSymbols"))
+        if (root.has("autoExpandShortcuts")) ed.putBoolean(KEY_AUTO_EXPAND_SHORTCUTS, root.getBoolean("autoExpandShortcuts"))
         if (root.has("customPanelColor")) ed.putInt(KEY_CUSTOM_PANEL, root.getInt("customPanelColor"))
         if (root.has("customKeyColor")) ed.putInt(KEY_CUSTOM_KEY, root.getInt("customKeyColor"))
         if (root.has("customAccentColor")) ed.putInt(KEY_CUSTOM_ACCENT, root.getInt("customAccentColor"))
-        val ck = root.optJSONObject("customKeys")
-        if (ck != null) ed.putString(KEY_CUSTOM_KEYS, ck.toString())
+        root.optJSONObject("customKeys")?.let { ed.putString(KEY_CUSTOM_KEYS, it.toString()) }
+        root.optJSONObject("textShortcuts")?.let { ed.putString(KEY_SHORTCUTS_JSON, it.toString()) }
         ed.apply()
         true
     }.getOrDefault(false)
@@ -296,9 +415,13 @@ class KeyboardPreferences(context: Context) {
     companion object {
         private const val PREFS_NAME = "floatcol3_keyboard_prefs"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_ENABLED_LANGS = "enabled_languages"
         private const val KEY_LAYOUT_MODE = "layout_mode"
         private const val KEY_ARABIC_ORDER = "arabic_order"
         private const val KEY_THEME = "theme"
+        private const val KEY_AUTO_DAY_NIGHT = "auto_day_night"
+        private const val KEY_DAY_THEME = "day_theme"
+        private const val KEY_NIGHT_THEME = "night_theme"
         private const val KEY_SHAPE = "key_shape"
         private const val KEY_HEIGHT_DP = "key_height_dp"
         private const val KEY_TEXT_SIZE_SP = "key_text_size_sp"
@@ -306,6 +429,8 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_WIDTH_DP = "width_dp"
         private const val KEY_OPACITY = "opacity_percent"
         private const val KEY_LONG_PRESS_MS = "long_press_delay_ms"
+        private const val KEY_FLICK_UP = "flick_up_enabled"
+        private const val KEY_EDGE_PEEK = "edge_peek_collapsed"
         private const val KEY_HAPTIC = "haptic_enabled"
         private const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
@@ -313,12 +438,16 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_EMOJI_ENABLED = "emoji_enabled"
         private const val KEY_SUGGESTIONS_ENABLED = "suggestions_enabled"
         private const val KEY_AUTO_RETURN_SYM = "auto_return_symbols"
+        private const val KEY_AUTO_EXPAND_SHORTCUTS = "auto_expand_shortcuts"
         private const val KEY_CUSTOM_PANEL = "custom_panel_color"
         private const val KEY_CUSTOM_KEY = "custom_key_color"
         private const val KEY_CUSTOM_ACCENT = "custom_accent_color"
         private const val KEY_POS_X = "pos_x"
         private const val KEY_POS_Y = "pos_y"
+        private const val KEY_LAND_POS_X = "land_pos_x"
+        private const val KEY_LAND_POS_Y = "land_pos_y"
         private const val KEY_CUSTOM_KEYS = "custom_keys_json"
+        private const val KEY_SHORTCUTS_JSON = "text_shortcuts_json"
         private const val KEY_CLIPBOARD_JSON = "clipboard_items_json"
         private const val KEY_RECENT_EMOJIS = "recent_emojis"
         private const val KEY_LEARNED_WORDS = "learned_words_json"

@@ -3,6 +3,7 @@ package com.floatcol3.keyboard.ime
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
@@ -18,6 +19,7 @@ import android.widget.FrameLayout
 import com.floatcol3.keyboard.data.KeyboardPreferences
 import com.floatcol3.keyboard.engine.ClipboardStore
 import com.floatcol3.keyboard.engine.MultiTapEngine
+import com.floatcol3.keyboard.engine.TextShortcutEngine
 import com.floatcol3.keyboard.engine.WordSuggestionEngine
 import com.floatcol3.keyboard.model.EnterIconType
 import com.floatcol3.keyboard.model.KeyAction
@@ -29,11 +31,11 @@ import com.floatcol3.keyboard.ui.FloatingKeyboardView
 import kotlin.math.abs
 
 /**
- * Android InputMethodService implementing a true floating 3-column vertical keyboard.
- *
- * Includes optional 3-word bilingual suggestions, live clipboard history with pinned snippets,
- * optional 3-column emoji drawer, Spacebar cursor swipe, Backspace swipe-delete-word,
- * smart auto-return from symbols, and live corner resizing.
+ * Android InputMethodService implementing FloatCol3 Keyboard v1.4.0:
+ * - Automatic password field protection + toggleable Incognito mode
+ * - Auto Day/Night theme & independent Portrait/Landscape floating position memory
+ * - Flick-up instant secondary characters + Text Shortcuts expansion
+ * - 3-Column Editing Pad, Mini Calculator, Clipboard Manager, and optional Emoji & Suggestions
  */
 class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.Listener {
 
@@ -44,6 +46,8 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     private val multiTapEngine = MultiTapEngine(timeoutMs = 750L)
     private var typedInSymbolsMode: Boolean = false
+    private var isPasswordInput: Boolean = false
+    private var isIncognitoMode: Boolean = false
 
     private var rootOverlay: FrameLayout? = null
     private var floatingView: FloatingKeyboardView? = null
@@ -55,7 +59,9 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     }
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
-        captureSystemClipboard()
+        if (!isIncognitoMode && !isPasswordInput) {
+            captureSystemClipboard()
+        }
     }
 
     override fun onCreate() {
@@ -79,27 +85,31 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val displayHeight = resources.displayMetrics.heightPixels
+        rootOverlay?.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, displayHeight)
+        floatingView?.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, displayHeight)
+        floatingView?.applySettings(preferences.load(), forceReposition = true)
+        requestInsetsRefresh()
+    }
+
     override fun onCreateInputView(): View {
         configureTransparentFullWindow()
 
         val displayHeight = resources.displayMetrics.heightPixels
         val overlay = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                displayHeight
-            )
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, displayHeight)
             setBackgroundColor(Color.TRANSPARENT)
         }
 
         val keyboardView = FloatingKeyboardView(this, this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                displayHeight
-            )
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, displayHeight)
         }
         keyboardView.applySettings(preferences.load(), forceReposition = true)
         keyboardView.setClipboardItems(clipboardStore.getAllSorted())
         keyboardView.setRecentEmojis(preferences.loadRecentEmojis())
+        keyboardView.setIncognitoActive(isIncognitoMode)
 
         overlay.addView(keyboardView)
         rootOverlay = overlay
@@ -112,13 +122,18 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         configureTransparentFullWindow()
         multiTapEngine.reset()
         typedInSymbolsMode = false
-        captureSystemClipboard()
+        isPasswordInput = detectPasswordField(info)
+
+        if (!isIncognitoMode && !isPasswordInput) {
+            captureSystemClipboard()
+        }
 
         val view = floatingView ?: return
         view.applySettings(preferences.load())
         view.setEnterIcon(resolveEnterIcon(info))
         view.setClipboardItems(clipboardStore.getAllSorted())
         view.setRecentEmojis(preferences.loadRecentEmojis())
+        view.setIncognitoActive(isIncognitoMode || isPasswordInput)
 
         val inputClass = (info?.inputType ?: 0) and EditorInfo.TYPE_MASK_CLASS
         val wantsNumbers = inputClass == EditorInfo.TYPE_CLASS_NUMBER ||
@@ -144,7 +159,9 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         super.onFinishInputView(finishingInput)
         multiTapEngine.reset()
         floatingView?.dismissPopup()
-        preferences.saveLearnedWords(suggestionEngine.exportLearnedWords())
+        if (!isIncognitoMode) {
+            preferences.saveLearnedWords(suggestionEngine.exportLearnedWords())
+        }
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -198,9 +215,17 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
             KeyAction.SPACE -> {
                 multiTapEngine.reset()
-                learnCurrentWordIfAny()
+                val settings = view.currentSettings()
+                val expanded = if (!isPasswordInput && settings.autoExpandShortcuts) {
+                    tryExpandShortcutBeforeCursor(settings.textShortcuts)
+                } else {
+                    false
+                }
+                if (!expanded) {
+                    learnCurrentWordIfAllowed()
+                }
                 ic.commitText(" ", 1)
-                if (view.currentSettings().autoReturnFromSymbols && view.isSymbolsActive() && typedInSymbolsMode) {
+                if (settings.autoReturnFromSymbols && view.isSymbolsActive() && typedInSymbolsMode) {
                     typedInSymbolsMode = false
                     view.setSymbolsActive(false)
                 }
@@ -228,7 +253,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
             KeyAction.ENTER -> {
                 multiTapEngine.reset()
-                learnCurrentWordIfAny()
+                learnCurrentWordIfAllowed()
                 handleEnterKey()
                 refreshSuggestions()
             }
@@ -252,11 +277,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
             KeyAction.TOGGLE_LANGUAGE -> {
                 multiTapEngine.reset()
-                val next = if (view.currentLanguage() == KeyboardLanguage.ARABIC) {
-                    KeyboardLanguage.ENGLISH
-                } else {
-                    KeyboardLanguage.ARABIC
-                }
+                val next = view.currentSettings().nextEnabledLanguage()
                 preferences.saveLanguage(next)
                 view.applySettings(preferences.load())
                 refreshSuggestions()
@@ -289,16 +310,27 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         requestInsetsRefresh()
     }
 
+    override fun onIncognitoToggled() {
+        isIncognitoMode = !isIncognitoMode
+        floatingView?.setIncognitoActive(isIncognitoMode || isPasswordInput)
+        refreshSuggestions()
+    }
+
     override fun onSuggestionClicked(word: String) {
         val ic = currentInputConnection ?: return
         multiTapEngine.reset()
         val before = ic.getTextBeforeCursor(40, 0)
+        // Delete either a matching shortcut token or current word prefix
+        val token = TextShortcutEngine.extractToken(before)
         val currentWord = suggestionEngine.extractCurrentWord(before)
-        if (currentWord.isNotEmpty()) {
-            ic.deleteSurroundingText(currentWord.length, 0)
+        val deleteLen = if (token.length > currentWord.length) token.length else currentWord.length
+        if (deleteLen > 0) {
+            ic.deleteSurroundingText(deleteLen, 0)
         }
         ic.commitText("$word ", 1)
-        suggestionEngine.learnWord(word)
+        if (!isIncognitoMode && !isPasswordInput && !word.contains(" ")) {
+            suggestionEngine.learnWord(word)
+        }
         refreshSuggestions()
     }
 
@@ -324,9 +356,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
         if (before.isEmpty()) return
         var idx = before.length - 1
-        // Skip trailing whitespace first
         while (idx >= 0 && before[idx].isWhitespace()) idx--
-        // Delete until next whitespace boundary
         while (idx >= 0 && !before[idx].isWhitespace()) idx--
         val deleteLen = before.length - 1 - idx
         if (deleteLen > 0) {
@@ -335,12 +365,40 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         refreshSuggestions()
     }
 
+    override fun onEditPadAction(action: FloatingKeyboardView.EditPadAction, selectMode: Boolean) {
+        val ic = currentInputConnection ?: return
+        multiTapEngine.reset()
+        when (action) {
+            FloatingKeyboardView.EditPadAction.SELECT_ALL -> ic.performContextMenuAction(android.R.id.selectAll)
+            FloatingKeyboardView.EditPadAction.COPY -> ic.performContextMenuAction(android.R.id.copy)
+            FloatingKeyboardView.EditPadAction.CUT -> ic.performContextMenuAction(android.R.id.cut)
+            FloatingKeyboardView.EditPadAction.PASTE -> ic.performContextMenuAction(android.R.id.paste)
+            FloatingKeyboardView.EditPadAction.UNDO -> ic.performContextMenuAction(android.R.id.undo)
+            FloatingKeyboardView.EditPadAction.LEFT -> sendDirectionalKey(KeyEvent.KEYCODE_DPAD_LEFT, selectMode)
+            FloatingKeyboardView.EditPadAction.RIGHT -> sendDirectionalKey(KeyEvent.KEYCODE_DPAD_RIGHT, selectMode)
+            FloatingKeyboardView.EditPadAction.UP -> sendDirectionalKey(KeyEvent.KEYCODE_DPAD_UP, selectMode)
+            FloatingKeyboardView.EditPadAction.DOWN -> sendDirectionalKey(KeyEvent.KEYCODE_DPAD_DOWN, selectMode)
+            FloatingKeyboardView.EditPadAction.HOME -> sendDirectionalKey(KeyEvent.KEYCODE_MOVE_HOME, selectMode)
+            FloatingKeyboardView.EditPadAction.END -> sendDirectionalKey(KeyEvent.KEYCODE_MOVE_END, selectMode)
+        }
+        refreshSuggestions()
+    }
+
+    override fun onInsertCalculated(result: String) {
+        val ic = currentInputConnection ?: return
+        multiTapEngine.reset()
+        ic.commitText(result, 1)
+        refreshSuggestions()
+    }
+
     override fun onEmojiSelected(emoji: String) {
         val ic = currentInputConnection ?: return
         multiTapEngine.reset()
         ic.commitText(emoji, 1)
-        preferences.recordRecentEmoji(emoji)
-        floatingView?.setRecentEmojis(preferences.loadRecentEmojis())
+        if (!isIncognitoMode) {
+            preferences.recordRecentEmoji(emoji)
+            floatingView?.setRecentEmojis(preferences.loadRecentEmojis())
+        }
     }
 
     override fun onPasteClip(text: String) {
@@ -373,8 +431,8 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         floatingView?.setClipboardItems(updated)
     }
 
-    override fun onPositionSaved(x: Float, y: Float) {
-        preferences.savePosition(x, y)
+    override fun onPositionSaved(x: Float, y: Float, isLandscape: Boolean) {
+        preferences.savePosition(x, y, isLandscape)
     }
 
     override fun onSizeSaved(widthDp: Int, keyHeightDp: Int) {
@@ -391,24 +449,65 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         requestInsetsRefresh()
     }
 
+    private fun sendDirectionalKey(keyCode: Int, withShift: Boolean) {
+        val ic = currentInputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        val meta = if (withShift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, meta))
+    }
+
+    private fun tryExpandShortcutBeforeCursor(shortcuts: Map<String, String>): Boolean {
+        val ic = currentInputConnection ?: return false
+        val before = ic.getTextBeforeCursor(40, 0)
+        val match = TextShortcutEngine.findExactMatch(before, shortcuts) ?: return false
+        ic.deleteSurroundingText(match.trigger.length, 0)
+        ic.commitText(match.expansion, 1)
+        return true
+    }
+
     private fun refreshSuggestions() {
         val view = floatingView ?: return
         val settings = view.currentSettings()
-        if (!settings.suggestionsEnabled) {
+        // Automatically disable suggestions in password fields or when user disables suggestions
+        if (!settings.suggestionsEnabled || isPasswordInput) {
             view.setSuggestions(emptyList())
             return
         }
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)
+        val shortcutMatches = TextShortcutEngine.findPrefixSuggestions(before, settings.textShortcuts, limit = 1)
         val prefix = suggestionEngine.extractCurrentWord(before)
-        val list = suggestionEngine.suggest(prefix, view.currentLanguage(), limit = 3)
-        view.setSuggestions(list)
+        val wordSuggestions = if (isIncognitoMode) {
+            // In Incognito mode, only suggest from built-in dictionary without personal history
+            WordSuggestionEngine().suggest(prefix, view.currentLanguage(), limit = 3)
+        } else {
+            suggestionEngine.suggest(prefix, view.currentLanguage(), limit = 3)
+        }
+        val combined = (shortcutMatches + wordSuggestions).distinct().take(3)
+        view.setSuggestions(combined)
     }
 
-    private fun learnCurrentWordIfAny() {
+    private fun learnCurrentWordIfAllowed() {
+        if (isIncognitoMode || isPasswordInput) return
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)
         val word = suggestionEngine.extractCurrentWord(before)
         if (word.length >= 2) {
             suggestionEngine.learnWord(word)
+        }
+    }
+
+    private fun detectPasswordField(info: EditorInfo?): Boolean {
+        val inputType = info?.inputType ?: return false
+        val inputClass = inputType and EditorInfo.TYPE_MASK_CLASS
+        val variation = inputType and EditorInfo.TYPE_MASK_VARIATION
+        return when (inputClass) {
+            EditorInfo.TYPE_CLASS_TEXT ->
+                variation == EditorInfo.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            EditorInfo.TYPE_CLASS_NUMBER ->
+                variation == EditorInfo.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
         }
     }
 
@@ -458,10 +557,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setDimAmount(0f)
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setLayout(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
     }
 

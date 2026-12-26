@@ -76,11 +76,40 @@
     <string name="setting_suggestions">Show Word Suggestions Bar (3 Words)</string>
     <string name="setting_emoji">Show Built-in Emoji Button &amp; Panel</string>
     <string name="setting_auto_return_sym">Auto-Return from 123 on Space</string>
+    <string name="setting_flick_up">Flick-Up Key for Instant Secondary Char</string>
+    <string name="setting_edge_peek">Slim Translucent Edge Peek Tab (Collapsed)</string>
+    <string name="setting_auto_expand_shortcuts">Auto-Expand Text Shortcuts on Space</string>
+    <string name="setting_auto_day_night">Auto Day/Night Theme (Follow System)</string>
+    <string name="btn_choose_day_night">Choose Day &amp; Night Themes</string>
+    <string name="day_night_dialog_title">Auto Day &amp; Night Themes</string>
+    <string name="day_theme_label">Daytime Light Theme</string>
+    <string name="night_theme_label">Nighttime Dark Theme</string>
     <string name="setting_reset_pos">Reset Floating Position</string>
     <string name="pos_reset_done">Floating position reset to default</string>
 
+    <string name="languages_title">Active Keyboard Languages</string>
+    <string name="languages_desc">Choose which languages appear when tapping the Globe key</string>
+    <string name="lang_ar">Arabic</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ku">Kurdish (Sorani)</string>
+    <string name="lang_fa">Persian</string>
+    <string name="lang_tr">Turkish</string>
+    <string name="lang_fr">French</string>
+
+    <string name="shortcuts_title">Text Shortcuts (Snippets)</string>
+    <string name="shortcuts_desc">Type a short trigger + Space to automatically insert a full phrase or email</string>
+    <string name="btn_add_shortcut">+ Add Shortcut</string>
+    <string name="shortcut_dialog_title">Add Text Shortcut</string>
+    <string name="shortcut_trigger_hint">Trigger (e.g. @@ or omw)</string>
+    <string name="shortcut_expansion_hint">Full expanded text</string>
+
+    <string name="btn_swap_mode_off">Swap Keys: Off</string>
+    <string name="btn_swap_mode_on">Swap Mode Active — Tap 2 Keys</string>
+    <string name="swap_select_second">Now tap a second key to swap with "%1$s"</string>
+    <string name="swap_done">Keys swapped successfully</string>
+
     <string name="backup_title">Backup &amp; Restore Custom Layout</string>
-    <string name="backup_desc">Export your custom keys, secondary characters, and theme settings as JSON or restore them anytime</string>
+    <string name="backup_desc">Export your custom keys, secondary characters, shortcuts, and theme settings as JSON</string>
     <string name="btn_export">Export JSON</string>
     <string name="btn_import">Import JSON</string>
     <string name="export_done">Backup exported successfully</string>
@@ -88,14 +117,18 @@
     <string name="import_failed">Could not import backup file</string>
 
     <string name="key_editor_title">Edit Keys &amp; Secondary Characters</string>
-    <string name="key_editor_desc">Tap any key below to customize its main letter and long-press secondary characters (top corner shows secondary chars)</string>
+    <string name="key_editor_desc">Tap any key to edit its primary &amp; long-press characters, or enable Swap Mode to swap two keys</string>
     <string name="editor_tab_ar">Arabic</string>
     <string name="editor_tab_en">English</string>
+    <string name="editor_tab_ku">Kurdish</string>
+    <string name="editor_tab_fa">Persian</string>
+    <string name="editor_tab_tr">Turkish</string>
+    <string name="editor_tab_fr">French</string>
     <string name="editor_tab_sym">123</string>
     <string name="editor_dialog_title">Edit Key</string>
     <string name="editor_primary_section">Primary Key (Short Tap)</string>
     <string name="editor_label_hint">Main letter, symbol, or emoji</string>
-    <string name="editor_secondary_section">Secondary Characters (Long Press)</string>
+    <string name="editor_secondary_section">Secondary Characters (Long Press / Flick-Up)</string>
     <string name="editor_secondary_empty">No secondary characters yet — add below or pick from presets</string>
     <string name="editor_add_secondary_hint">Add character / emoji (space-separated)</string>
     <string name="editor_add_btn">+ Add</string>

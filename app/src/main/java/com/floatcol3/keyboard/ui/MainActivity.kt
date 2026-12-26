@@ -2,6 +2,7 @@ package com.floatcol3.keyboard.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -50,6 +51,10 @@ class MainActivity : AppCompatActivity() {
     private var editorLang: KeyboardLanguage = KeyboardLanguage.ARABIC
     private var editorSymbols: Boolean = false
     private var updatingThemeChips: Boolean = false
+    private var updatingLangChips: Boolean = false
+
+    private var swapModeActive: Boolean = false
+    private var pendingSwapKey: KeySpec? = null
 
     private val exportBackupLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -98,10 +103,6 @@ class MainActivity : AppCompatActivity() {
         syncUiFromPreferences()
     }
 
-    /**
-     * Fixes Android 15+ edge-to-edge overlap by applying system status/navigation bar insets
-     * cleanly to the scrollable content container.
-     */
     private fun applyEdgeToEdgeInsets() {
         val basePadding = dp(20)
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootScroll) { _, insets ->
@@ -126,6 +127,17 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
 
+        binding.btnChooseDayNight.setOnClickListener {
+            showDayNightThemeDialog()
+        }
+
+        binding.btnSwapMode.setOnClickListener {
+            swapModeActive = !swapModeActive
+            pendingSwapKey = null
+            updateSwapButtonUI()
+            renderKeyEditorGrid()
+        }
+
         binding.btnResetPosition.setOnClickListener {
             preferences.resetPosition()
             Toast.makeText(this, R.string.pos_reset_done, Toast.LENGTH_SHORT).show()
@@ -133,8 +145,13 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnResetCustomKeys.setOnClickListener {
             preferences.resetAllCustomKeys()
+            pendingSwapKey = null
             renderKeyEditorGrid()
             Toast.makeText(this, R.string.editor_reset_all_done, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnAddShortcut.setOnClickListener {
+            showAddShortcutDialog()
         }
 
         binding.btnExportBackup.setOnClickListener {
@@ -146,22 +163,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateSwapButtonUI() {
+        binding.btnSwapMode.setText(if (swapModeActive) R.string.btn_swap_mode_on else R.string.btn_swap_mode_off)
+    }
+
     private fun setupListeners() {
-        // Optional Smart Features
-        binding.swSuggestions.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveSuggestionsEnabled(isChecked)
-        }
-        binding.swEmoji.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveEmojiEnabled(isChecked)
-        }
-        binding.swAutoReturnSym.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveAutoReturnFromSymbols(isChecked)
-        }
-        binding.swSound.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveSoundEnabled(isChecked)
+        binding.swSuggestions.setOnCheckedChangeListener { _, isChecked -> preferences.saveSuggestionsEnabled(isChecked) }
+        binding.swEmoji.setOnCheckedChangeListener { _, isChecked -> preferences.saveEmojiEnabled(isChecked) }
+        binding.swAutoReturnSym.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoReturnFromSymbols(isChecked) }
+        binding.swSound.setOnCheckedChangeListener { _, isChecked -> preferences.saveSoundEnabled(isChecked) }
+        binding.swFlickUp.setOnCheckedChangeListener { _, isChecked -> preferences.saveFlickUpEnabled(isChecked) }
+        binding.swEdgePeek.setOnCheckedChangeListener { _, isChecked -> preferences.saveEdgePeekCollapsed(isChecked) }
+        binding.swAutoExpandShortcuts.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoExpandShortcuts(isChecked) }
+        binding.swAutoDayNight.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveAutoDayNight(isChecked)
+            renderKeyEditorGrid()
         }
 
-        // Light Theme Group
+        // Enabled Languages multi-select chips
+        binding.cgEnabledLanguages.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (updatingLangChips) return@setOnCheckedStateChangeListener
+            val selected = mutableListOf<KeyboardLanguage>()
+            if (R.id.chipLangAr in checkedIds) selected.add(KeyboardLanguage.ARABIC)
+            if (R.id.chipLangEn in checkedIds) selected.add(KeyboardLanguage.ENGLISH)
+            if (R.id.chipLangKu in checkedIds) selected.add(KeyboardLanguage.KURDISH)
+            if (R.id.chipLangFa in checkedIds) selected.add(KeyboardLanguage.PERSIAN)
+            if (R.id.chipLangTr in checkedIds) selected.add(KeyboardLanguage.TURKISH)
+            if (R.id.chipLangFr in checkedIds) selected.add(KeyboardLanguage.FRENCH)
+            if (selected.isNotEmpty()) {
+                preferences.saveEnabledLanguages(selected)
+            }
+        }
+
+        // Light Themes
         binding.cgLightThemes.setOnCheckedStateChangeListener { _, checkedIds ->
             if (updatingThemeChips) return@setOnCheckedStateChangeListener
             val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
@@ -182,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             renderKeyEditorGrid()
         }
 
-        // Dark + Custom Theme Group
+        // Dark + Custom Themes
         binding.cgDarkThemes.setOnCheckedStateChangeListener { _, checkedIds ->
             if (updatingThemeChips) return@setOnCheckedStateChangeListener
             val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
@@ -212,7 +246,6 @@ class MainActivity : AppCompatActivity() {
             renderKeyEditorGrid()
         }
 
-        // 5 Key Shapes
         binding.cgKeyShape.setOnCheckedStateChangeListener { _, checkedIds ->
             val shape = when (checkedIds.firstOrNull()) {
                 R.id.chipShapePill -> KeyShape.PILL
@@ -225,21 +258,19 @@ class MainActivity : AppCompatActivity() {
             renderKeyEditorGrid()
         }
 
-        // Layout Mode
         binding.rgLayoutMode.setOnCheckedChangeListener { _, checkedId ->
             val mode = if (checkedId == R.id.rbCompactMode) LayoutMode.COMPACT_3X4 else LayoutMode.DIRECT_3COL
             preferences.saveLayoutMode(mode)
+            pendingSwapKey = null
             renderKeyEditorGrid()
         }
 
-        // Arabic Letter Order
         binding.rgArabicOrder.setOnCheckedChangeListener { _, checkedId ->
             val order = if (checkedId == R.id.rbOrderFreq) ArabicOrder.FREQUENCY else ArabicOrder.ALPHABETICAL
             preferences.saveArabicOrder(order)
             renderKeyEditorGrid()
         }
 
-        // Sliders
         binding.sbWidth.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
             val widthDp = MIN_WIDTH_DP + progress
             binding.tvWidthValue.text = "$widthDp dp"
@@ -274,32 +305,23 @@ class MainActivity : AppCompatActivity() {
             if (fromUser) preferences.saveHapticStrength(strength)
         })
 
-        // Switches
         binding.swBoldKeys.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveBoldKeys(isChecked)
             renderKeyEditorGrid()
         }
-        binding.swHaptic.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveHapticEnabled(isChecked)
-        }
-        binding.swSnap.setOnCheckedChangeListener { _, isChecked ->
-            preferences.saveSnapToEdges(isChecked)
-        }
+        binding.swHaptic.setOnCheckedChangeListener { _, isChecked -> preferences.saveHapticEnabled(isChecked) }
+        binding.swSnap.setOnCheckedChangeListener { _, isChecked -> preferences.saveSnapToEdges(isChecked) }
 
-        // Key Editor Tabs
         binding.cgEditorPage.setOnCheckedStateChangeListener { _, checkedIds ->
+            pendingSwapKey = null
             when (checkedIds.firstOrNull()) {
-                R.id.chipEditEn -> {
-                    editorLang = KeyboardLanguage.ENGLISH
-                    editorSymbols = false
-                }
-                R.id.chipEditSym -> {
-                    editorSymbols = true
-                }
-                else -> {
-                    editorLang = KeyboardLanguage.ARABIC
-                    editorSymbols = false
-                }
+                R.id.chipEditEn -> { editorLang = KeyboardLanguage.ENGLISH; editorSymbols = false }
+                R.id.chipEditKu -> { editorLang = KeyboardLanguage.KURDISH; editorSymbols = false }
+                R.id.chipEditFa -> { editorLang = KeyboardLanguage.PERSIAN; editorSymbols = false }
+                R.id.chipEditTr -> { editorLang = KeyboardLanguage.TURKISH; editorSymbols = false }
+                R.id.chipEditFr -> { editorLang = KeyboardLanguage.FRENCH; editorSymbols = false }
+                R.id.chipEditSym -> { editorSymbols = true }
+                else -> { editorLang = KeyboardLanguage.ARABIC; editorSymbols = false }
             }
             renderKeyEditorGrid()
         }
@@ -312,6 +334,20 @@ class MainActivity : AppCompatActivity() {
         binding.swEmoji.isChecked = current.emojiEnabled
         binding.swAutoReturnSym.isChecked = current.autoReturnFromSymbols
         binding.swSound.isChecked = current.soundEnabled
+        binding.swFlickUp.isChecked = current.flickUpEnabled
+        binding.swEdgePeek.isChecked = current.edgePeekCollapsed
+        binding.swAutoExpandShortcuts.isChecked = current.autoExpandShortcuts
+        binding.swAutoDayNight.isChecked = current.autoDayNightTheme
+
+        // Active Languages
+        updatingLangChips = true
+        binding.chipLangAr.isChecked = KeyboardLanguage.ARABIC in current.enabledLanguages
+        binding.chipLangEn.isChecked = KeyboardLanguage.ENGLISH in current.enabledLanguages
+        binding.chipLangKu.isChecked = KeyboardLanguage.KURDISH in current.enabledLanguages
+        binding.chipLangFa.isChecked = KeyboardLanguage.PERSIAN in current.enabledLanguages
+        binding.chipLangTr.isChecked = KeyboardLanguage.TURKISH in current.enabledLanguages
+        binding.chipLangFr.isChecked = KeyboardLanguage.FRENCH in current.enabledLanguages
+        updatingLangChips = false
 
         // Themes
         updatingThemeChips = true
@@ -375,7 +411,169 @@ class MainActivity : AppCompatActivity() {
         binding.swHaptic.isChecked = current.hapticEnabled
         binding.swSnap.isChecked = current.snapToEdges
 
+        updateSwapButtonUI()
         renderKeyEditorGrid()
+        renderShortcutsList()
+    }
+
+    private fun showDayNightThemeDialog() {
+        val current = preferences.load()
+        val lightThemes = KeyboardTheme.entries.filter { it != KeyboardTheme.CUSTOM && it.isLight }
+        val darkThemes = KeyboardTheme.entries.filter { it != KeyboardTheme.CUSTOM && !it.isLight }
+
+        var chosenDay = current.dayTheme
+        var chosenNight = current.nightTheme
+
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(8))
+        }
+        scroll.addView(root)
+
+        val dayLabel = TextView(this).apply {
+            text = getString(R.string.day_theme_label)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_primary))
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val dayGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        lightThemes.forEach { t ->
+            val chip = Chip(this).apply {
+                text = themeDisplayName(t)
+                isCheckable = true
+                id = View.generateViewId()
+                isChecked = t == chosenDay
+                setOnClickListener { chosenDay = t }
+            }
+            dayGroup.addView(chip)
+        }
+
+        val nightLabel = TextView(this).apply {
+            text = getString(R.string.night_theme_label)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_primary))
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val nightGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        darkThemes.forEach { t ->
+            val chip = Chip(this).apply {
+                text = themeDisplayName(t)
+                isCheckable = true
+                id = View.generateViewId()
+                isChecked = t == chosenNight
+                setOnClickListener { chosenNight = t }
+            }
+            nightGroup.addView(chip)
+        }
+
+        root.addView(dayLabel)
+        root.addView(dayGroup)
+        root.addView(nightLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        root.addView(nightGroup)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.day_night_dialog_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.editor_save) { _, _ ->
+                preferences.saveDayTheme(chosenDay)
+                preferences.saveNightTheme(chosenNight)
+                preferences.saveAutoDayNight(true)
+                binding.swAutoDayNight.isChecked = true
+                renderKeyEditorGrid()
+            }
+            .setNegativeButton(R.string.editor_cancel, null)
+            .show()
+    }
+
+    private fun themeDisplayName(theme: KeyboardTheme): String = getString(
+        when (theme) {
+            KeyboardTheme.LIGHT -> R.string.theme_light
+            KeyboardTheme.PAPER -> R.string.theme_paper
+            KeyboardTheme.OCEAN -> R.string.theme_ocean
+            KeyboardTheme.CREAM -> R.string.theme_cream
+            KeyboardTheme.MINT -> R.string.theme_mint
+            KeyboardTheme.BLOSSOM -> R.string.theme_blossom
+            KeyboardTheme.LAVENDER -> R.string.theme_lavender
+            KeyboardTheme.SAND -> R.string.theme_sand
+            KeyboardTheme.SLATE -> R.string.theme_slate
+            KeyboardTheme.AMOLED -> R.string.theme_amoled
+            KeyboardTheme.MIDNIGHT -> R.string.theme_midnight
+            KeyboardTheme.EMERALD -> R.string.theme_emerald
+            KeyboardTheme.ROSE -> R.string.theme_rose
+            KeyboardTheme.AMBER -> R.string.theme_amber
+            KeyboardTheme.PURPLE -> R.string.theme_purple
+            KeyboardTheme.CYBER -> R.string.theme_cyber
+            KeyboardTheme.CUSTOM -> R.string.theme_custom
+        }
+    )
+
+    private fun renderShortcutsList() {
+        val list = binding.llShortcutsList
+        list.removeAllViews()
+        val shortcuts = preferences.load().textShortcuts
+
+        shortcuts.entries.forEachIndexed { idx, (trigger, expansion) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(8), dp(8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(10).toFloat()
+                    setColor(ContextCompat.getColor(this@MainActivity, R.color.brand_surface))
+                    setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.brand_stroke))
+                }
+            }
+            val tv = TextView(this).apply {
+                text = "$trigger  →  $expansion"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_on_surface))
+                textSize = 13f
+            }
+            val del = TextView(this).apply {
+                text = "✕"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_muted))
+                textSize = 14f
+                setPadding(dp(10), dp(4), dp(6), dp(4))
+                setOnClickListener {
+                    preferences.removeTextShortcut(trigger)
+                    renderShortcutsList()
+                }
+            }
+            row.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(del)
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    if (idx > 0) topMargin = dp(6)
+                }
+            )
+        }
+    }
+
+    private fun showAddShortcutDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        val etTrigger = EditText(this).apply { hint = getString(R.string.shortcut_trigger_hint) }
+        val etExpansion = EditText(this).apply { hint = getString(R.string.shortcut_expansion_hint) }
+        container.addView(etTrigger)
+        container.addView(etExpansion, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.shortcut_dialog_title)
+            .setView(container)
+            .setPositiveButton(R.string.editor_save) { _, _ ->
+                val t = etTrigger.text.toString().trim()
+                val e = etExpansion.text.toString().trim()
+                if (t.isNotEmpty() && e.isNotEmpty()) {
+                    preferences.putTextShortcut(t, e)
+                    renderShortcutsList()
+                }
+            }
+            .setNegativeButton(R.string.editor_cancel, null)
+            .show()
     }
 
     private fun showCustomThemeDialog() {
@@ -442,7 +640,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderKeyEditorGrid() {
         val settings = preferences.load()
-        val palette = settings.resolvePalette()
+        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val palette = settings.resolvePalette(isNight)
         val grid = binding.llKeyEditorGrid
         grid.removeAllViews()
 
@@ -473,23 +672,27 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
             }
-            val rowLp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(46)
-            ).apply {
+            val rowLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply {
                 if (rIdx > 0) topMargin = dp(4)
             }
 
             rowKeys.forEachIndexed { cIdx, keySpec ->
                 val isEditable = keySpec.action == KeyAction.CHARACTER || keySpec.action == KeyAction.MULTI_TAP
                 val isCustomized = settings.customKeys.containsKey(keySpec.id)
+                val isSwapSelected = pendingSwapKey?.id == keySpec.id
 
                 val card = FrameLayout(this).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = radius
-                        setColor(if (isEditable) palette.keyNormalBg else palette.keySecondaryBg)
-                        if (isCustomized) {
+                        setColor(
+                            when {
+                                isSwapSelected -> palette.keyAccentBg
+                                isEditable -> palette.keyNormalBg
+                                else -> palette.keySecondaryBg
+                            }
+                        )
+                        if (isSwapSelected || isCustomized) {
                             setStroke(dp(2), palette.handleColor)
                         } else if (settings.keyShape == KeyShape.OUTLINED) {
                             setStroke(dp(1), palette.panelStroke)
@@ -497,56 +700,77 @@ class MainActivity : AppCompatActivity() {
                     }
                     alpha = if (isEditable) 1f else 0.55f
                     if (isEditable) {
-                        setOnClickListener { showEditKeyDialog(keySpec) }
+                        setOnClickListener { handleEditorKeyClick(keySpec) }
                     }
                 }
 
                 val mainLabel = TextView(this).apply {
                     text = keySpec.label
                     gravity = Gravity.CENTER
-                    setTextColor(palette.keyText)
+                    setTextColor(if (isSwapSelected) palette.accentText else palette.keyText)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    setTypeface(typeface, if (settings.boldKeys || isCustomized) Typeface.BOLD else Typeface.NORMAL)
+                    setTypeface(typeface, if (settings.boldKeys || isCustomized || isSwapSelected) Typeface.BOLD else Typeface.NORMAL)
                     includeFontPadding = false
                 }
                 card.addView(
                     mainLabel,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        Gravity.CENTER
-                    ).apply { topMargin = dp(6) }
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER).apply {
+                        topMargin = dp(6)
+                    }
                 )
 
                 if (isEditable) {
-                    val secondaryPreview = when {
-                        keySpec.longPressVariants.isNotEmpty() -> keySpec.longPressVariants.take(3).joinToString("")
-                        else -> "+"
+                    val secondaryPreview = if (keySpec.longPressVariants.isNotEmpty()) {
+                        keySpec.longPressVariants.take(3).joinToString("")
+                    } else {
+                        "+"
                     }
                     val secondaryLabel = TextView(this).apply {
                         text = secondaryPreview
-                        setTextColor(if (keySpec.longPressVariants.isNotEmpty()) palette.handleColor else palette.keySubText)
+                        setTextColor(
+                            when {
+                                isSwapSelected -> palette.accentText
+                                keySpec.longPressVariants.isNotEmpty() -> palette.handleColor
+                                else -> palette.keySubText
+                            }
+                        )
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                        alpha = if (keySpec.longPressVariants.isNotEmpty()) 1f else 0.55f
+                        alpha = if (keySpec.longPressVariants.isNotEmpty() || isSwapSelected) 1f else 0.55f
                         includeFontPadding = false
                         setPadding(dp(4), dp(2), dp(5), 0)
                     }
                     card.addView(
                         secondaryLabel,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP or Gravity.END
-                        )
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
                     )
                 }
 
-                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                rowView.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (cIdx < rowKeys.lastIndex) marginEnd = dp(4)
-                }
-                rowView.addView(card, lp)
+                })
             }
             grid.addView(rowView, rowLp)
+        }
+    }
+
+    private fun handleEditorKeyClick(keySpec: KeySpec) {
+        if (!swapModeActive) {
+            showEditKeyDialog(keySpec)
+            return
+        }
+        val first = pendingSwapKey
+        if (first == null) {
+            pendingSwapKey = keySpec
+            Toast.makeText(this, getString(R.string.swap_select_second, keySpec.label), Toast.LENGTH_SHORT).show()
+            renderKeyEditorGrid()
+        } else if (first.id == keySpec.id) {
+            pendingSwapKey = null
+            renderKeyEditorGrid()
+        } else {
+            preferences.swapKeys(first, keySpec)
+            pendingSwapKey = null
+            Toast.makeText(this, R.string.swap_done, Toast.LENGTH_SHORT).show()
+            renderKeyEditorGrid()
         }
     }
 
@@ -574,10 +798,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(primaryTitle)
         root.addView(etLabel)
 
-        val secondaryHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val secondaryHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val secondaryTitle = TextView(this).apply {
             text = getString(R.string.editor_secondary_section)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand_primary))
@@ -593,10 +814,7 @@ class MainActivity : AppCompatActivity() {
         }
         secondaryHeader.addView(secondaryTitle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         secondaryHeader.addView(btnClearSec)
-        root.addView(
-            secondaryHeader,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
-        )
+        root.addView(secondaryHeader, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
 
         val emptyHint = TextView(this).apply {
             text = getString(R.string.editor_secondary_empty)
@@ -604,10 +822,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 12f
             setPadding(0, dp(4), 0, dp(4))
         }
-        val secondaryChipGroup = ChipGroup(this).apply {
-            chipSpacingHorizontal = dp(6)
-            chipSpacingVertical = dp(4)
-        }
+        val secondaryChipGroup = ChipGroup(this).apply { chipSpacingHorizontal = dp(6); chipSpacingVertical = dp(4) }
 
         fun rebuildSecondaryChips() {
             secondaryChipGroup.removeAllViews()
@@ -627,34 +842,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnClearSec.setOnClickListener {
-            secondaryList.clear()
-            rebuildSecondaryChips()
-        }
-
+        btnClearSec.setOnClickListener { secondaryList.clear(); rebuildSecondaryChips() }
         root.addView(emptyHint)
-        root.addView(
-            secondaryChipGroup,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
-        )
+        root.addView(secondaryChipGroup, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
 
-        val addRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val etAddSec = EditText(this).apply {
-            hint = getString(R.string.editor_add_secondary_hint)
-            textSize = 14f
-        }
+        val addRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val etAddSec = EditText(this).apply { hint = getString(R.string.editor_add_secondary_hint); textSize = 14f }
         val btnAddSec = MaterialButton(this).apply {
             text = getString(R.string.editor_add_btn)
             setOnClickListener {
-                val tokens = etAddSec.text.toString()
-                    .trim()
-                    .split(Regex("[\\s,،]+"))
-                    .filter { it.isNotEmpty() }
+                val tokens = etAddSec.text.toString().trim().split(Regex("[\\s,،]+")).filter { it.isNotEmpty() }
                 if (tokens.isNotEmpty()) {
-                    tokens.forEach { token -> if (token !in secondaryList) secondaryList.add(token) }
+                    tokens.forEach { if (it !in secondaryList) secondaryList.add(it) }
                     etAddSec.setText("")
                     rebuildSecondaryChips()
                 }
@@ -706,11 +905,7 @@ class MainActivity : AppCompatActivity() {
                 val newLabel = etLabel.text.toString().trim().ifEmpty { keySpec.label }
                 preferences.setCustomKey(
                     keySpec.id,
-                    CustomKeyOverride(
-                        label = newLabel,
-                        output = newLabel,
-                        longPressVariants = secondaryList.toList()
-                    )
+                    CustomKeyOverride(label = newLabel, output = newLabel, longPressVariants = secondaryList.toList())
                 )
                 renderKeyEditorGrid()
             }
@@ -737,19 +932,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun simpleSeekListener(onChange: (Int, Boolean) -> Unit) =
         object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                onChange(progress, fromUser)
-            }
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { onChange(progress, fromUser) }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         }
 
     private fun dp(value: Int): Int =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value.toFloat(),
-            resources.displayMetrics
-        ).toInt()
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
         private const val MIN_WIDTH_DP = 156

@@ -1,6 +1,7 @@
 3Cols Floating Keyboard is a lightweight, open-source floating 3-column vertical Android keyboard built in Kotlin for fast, comfortable one-handed typing over any app.
 
 Key Features:
+- Two-Way Quick Settings Tile: Switch between any keyboard and 3Cols Floating Keyboard from Android's Quick Settings shade, and tap again to return straight to your previous keyboard.
 - Strict 3-Column Floating Layout: Direct 3xN and Compact 3x4 Multi-Tap modes that float over any app without resizing the screen.
 - Live In-Keyboard Opacity Slider: Adjust transparency (40% - 100%) or tap quick presets directly from the floating toolbar.
 - Thumb-Friendly Bottom Toolbar & Swipe Down to Collapse: Place the quick toolbar at the top or bottom, swipe down on the top bar to collapse immediately, or fold into a slim translucent Edge Peek tab.

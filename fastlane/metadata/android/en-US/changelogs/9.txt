@@ -1,0 +1,3 @@
+- New Quick Settings Tile (3Cols Keyboard): switch from any keyboard to 3Cols Floating Keyboard and tap again to return straight to your previous keyboard
+- One-tap "Add Quick Tile" button in Settings (Android 13+)
+- Optional zero-dialog instant two-way switching when WRITE_SECURE_SETTINGS is granted via ADB or Shizuku

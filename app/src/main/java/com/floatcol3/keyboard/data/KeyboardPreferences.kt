@@ -205,6 +205,9 @@ class KeyboardPreferences(context: Context) {
             .apply()
     }
 
+    fun loadPreviousImeId(): String = prefs.getString(KEY_PREVIOUS_IME_ID, "").orEmpty()
+    fun savePreviousImeId(imeId: String) = prefs.edit().putString(KEY_PREVIOUS_IME_ID, imeId).apply()
+
     // --- Local Typing Stats (100% on-device) ---
     fun loadTypingStats(): TypingStats = TypingStats(
         totalWords = prefs.getLong(KEY_STAT_WORDS, 0L),
@@ -581,5 +584,6 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_STAT_KEYS = "stat_total_keys"
         private const val KEY_STAT_SHORTCUTS = "stat_total_shortcuts"
         private const val KEY_STAT_PEAK_WPM = "stat_peak_wpm"
+        private const val KEY_PREVIOUS_IME_ID = "previous_ime_id"
     }
 }

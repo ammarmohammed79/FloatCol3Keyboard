@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.speech.RecognitionListener
@@ -40,13 +41,15 @@ import com.floatcol3.keyboard.model.LayoutMode
 import com.floatcol3.keyboard.model.ShiftState
 import com.floatcol3.keyboard.ui.FloatingKeyboardView
 import com.floatcol3.keyboard.ui.MainActivity
+import java.lang.ref.WeakReference
 import kotlin.math.abs
 
 /**
- * Android InputMethodService implementing 3Cols Floating Keyboard v1.5.0:
+ * Android InputMethodService implementing 3Cols Floating Keyboard:
  * - Live in-keyboard opacity adjustment, customizable toolbar, custom photo background
  * - Voice typing via Android SpeechRecognizer, Auto-Caps, Double-Space Period
  * - Long-press Globe quick system IME picker, Symbols Page 2 (#+=), local typing stats
+ * - Two-way Quick Settings Tile integration (switch to/from previous keyboard)
  */
 class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.Listener {
 
@@ -83,6 +86,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = WeakReference(this)
         preferences = KeyboardPreferences(this)
         suggestionEngine = WordSuggestionEngine(preferences.loadLearnedWords())
         clipboardStore = ClipboardStore(preferences.loadClipboardItems())
@@ -91,13 +95,18 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         runCatching { clipboardManager?.addPrimaryClipChangedListener(clipListener) }
         captureSystemClipboard()
+        KeyboardSwitchTileService.requestTileUpdate(this)
     }
 
     override fun onDestroy() {
+        if (activeInstance?.get() === this) {
+            activeInstance = null
+        }
         stopVoiceListening()
         preferences.unregisterListener(prefListener)
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipListener) }
         preferences.saveLearnedWords(suggestionEngine.exportLearnedWords())
+        KeyboardSwitchTileService.requestTileUpdate(this)
         super.onDestroy()
     }
 
@@ -137,6 +146,8 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        activeInstance = WeakReference(this)
+        KeyboardSwitchTileService.requestTileUpdate(this)
         configureTransparentFullWindow()
         multiTapEngine.reset()
         typedInSymbolsMode = false
@@ -182,6 +193,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         if (!isIncognitoMode) {
             preferences.saveLearnedWords(suggestionEngine.exportLearnedWords())
         }
+        KeyboardSwitchTileService.requestTileUpdate(this)
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -731,5 +743,28 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     private fun requestInsetsRefresh() {
         rootOverlay?.requestLayout()
+    }
+
+    fun switchBackToPreviousKeyboard(): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                switchToPreviousInputMethod()
+            } else {
+                val token = window?.window?.attributes?.token ?: return false
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return false
+                @Suppress("DEPRECATION")
+                imm.switchToLastInputMethod(token)
+            }
+        }.getOrDefault(false)
+    }
+
+    companion object {
+        @Volatile
+        private var activeInstance: WeakReference<FloatCol3InputMethodService>? = null
+
+        fun switchActiveServiceToPrevious(): Boolean {
+            val svc = activeInstance?.get() ?: return false
+            return svc.switchBackToPreviousKeyboard()
+        }
     }
 }

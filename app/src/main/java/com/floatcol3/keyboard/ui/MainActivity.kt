@@ -1,6 +1,10 @@
 package com.floatcol3.keyboard.ui
 
 import android.Manifest
+import android.app.StatusBarManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,7 +14,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -33,6 +39,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.floatcol3.keyboard.R
 import com.floatcol3.keyboard.data.KeyboardPreferences
 import com.floatcol3.keyboard.databinding.ActivityMainBinding
+import com.floatcol3.keyboard.ime.ImeSwitchHelper
+import com.floatcol3.keyboard.ime.KeyboardSwitchTileService
 import com.floatcol3.keyboard.model.ArabicOrder
 import com.floatcol3.keyboard.model.CustomKeyOverride
 import com.floatcol3.keyboard.model.KeyAction
@@ -219,6 +227,17 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectIme.setOnClickListener {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnAddQsTile.setOnClickListener {
+            requestAddQuickSettingsTile()
+        }
+
+        binding.btnCopyAdbInstant.setOnClickListener {
+            val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("ADB Command", cmd))
+            Toast.makeText(this, R.string.adb_cmd_copied, Toast.LENGTH_LONG).show()
         }
 
         binding.btnProfileChat.setOnClickListener {
@@ -1146,17 +1165,45 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun requestAddQuickSettingsTile() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val sbm = getSystemService(StatusBarManager::class.java)
+            if (sbm != null) {
+                sbm.requestAddTileService(
+                    ComponentName(this, KeyboardSwitchTileService::class.java),
+                    getString(R.string.tile_label),
+                    Icon.createWithResource(this, R.drawable.ic_tile_keyboard),
+                    mainExecutor
+                ) { result ->
+                    when (result) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
+                            Toast.makeText(this, R.string.qs_tile_added, Toast.LENGTH_SHORT).show()
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
+                            Toast.makeText(this, R.string.qs_tile_already_added, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                return
+            }
+        }
+        Toast.makeText(this, R.string.qs_tile_manual_hint, Toast.LENGTH_LONG).show()
+    }
+
     private fun refreshImeStatus() {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        val isEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
-        val defaultIme = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
-        val isActive = defaultIme.startsWith("$packageName/")
+        val isEnabled = ImeSwitchHelper.isOurImeEnabled(this)
+        val isActive = ImeSwitchHelper.isOurImeActive(this)
 
         binding.tvEnableStatus.setText(if (isEnabled) R.string.status_enabled else R.string.status_not_enabled)
         binding.tvEnableStatus.setTextColor(ContextCompat.getColor(this, if (isEnabled) R.color.status_ok else R.color.status_warn))
 
         binding.tvActiveStatus.setText(if (isActive) R.string.status_active else R.string.status_not_active)
         binding.tvActiveStatus.setTextColor(ContextCompat.getColor(this, if (isActive) R.color.status_ok else R.color.status_warn))
+
+        val instantMode = ImeSwitchHelper.hasWriteSecureSettings(this)
+        binding.tvQsTileMode.setText(if (instantMode) R.string.qs_tile_mode_instant else R.string.qs_tile_mode_standard)
+        binding.tvQsTileMode.setTextColor(ContextCompat.getColor(this, if (instantMode) R.color.status_ok else R.color.brand_primary))
+        binding.btnCopyAdbInstant.visibility = if (instantMode) View.GONE else View.VISIBLE
+
+        KeyboardSwitchTileService.requestTileUpdate(this)
     }
 
     private fun simpleSeekListener(onChange: (Int, Boolean) -> Unit) =

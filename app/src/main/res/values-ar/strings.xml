@@ -196,4 +196,24 @@
     <string name="setting_bottom_toolbar">نقل شريط الأدوات العائم للأسفل (أقرب للإبهام)</string>
     <string name="setting_swipe_down_collapse">السحب السريع لأسفل على الشريط العلوي لطيّ الكيبورد فوراً</string>
     <string name="setting_show_secondary_hints">إظهار تلميحات الحروف الثانوية في زاوية الأزرار</string>
+
+    <!-- v1.7.0 Quick Settings Tile -->
+    <string name="tile_label">3Cols Keyboard</string>
+    <string name="tile_subtitle_enable">اضغط للتفعيل</string>
+    <string name="tile_subtitle_active">نشط • اضغط للكيبورد السابق</string>
+    <string name="tile_subtitle_back_to">العودة إلى %1$s</string>
+    <string name="tile_subtitle_tap_switch">اضغط للتبديل</string>
+    <string name="tile_switched_to">تم التبديل إلى %1$s</string>
+    <string name="tile_switched_previous">تمت العودة إلى الكيبورد السابق</string>
+
+    <string name="qs_tile_card_title">3. زر الاختصار السريع (Quick Tile)</string>
+    <string name="qs_tile_card_desc">بدّل بين أي كيبورد و«3Cols Floating Keyboard» من شريط الإعدادات السريعة في الأعلى، واضغط مرة أخرى للعودة مباشرة إلى الكيبورد السابق.</string>
+    <string name="qs_tile_mode_instant">التبديل الفوري المباشر مفعّل</string>
+    <string name="qs_tile_mode_standard">الوضع القياسي</string>
+    <string name="btn_add_qs_tile">إضافة زر Quick Tile لشريط الإعدادات السريعة</string>
+    <string name="btn_copy_adb_instant">نسخ أمر التبديل الفوري الاختياري (ADB / Shizuku)</string>
+    <string name="qs_tile_added">تمت إضافة زر 3Cols Keyboard إلى الإعدادات السريعة</string>
+    <string name="qs_tile_already_added">زر 3Cols Keyboard موجود بالفعل في الإعدادات السريعة</string>
+    <string name="qs_tile_manual_hint">اسحب شريط الإشعارات للأسفل، اضغط تعديل (القلم)، واسحب «3Cols Keyboard» للأعلى</string>
+    <string name="adb_cmd_copied">تم نسخ أمر التفعيل الفوري إلى الحافظة</string>
 </resources>

@@ -196,4 +196,24 @@
     <string name="setting_bottom_toolbar">Place Floating Toolbar at Bottom (Thumb-Friendly)</string>
     <string name="setting_swipe_down_collapse">Swipe Down on Top Bar to Collapse Immediately</string>
     <string name="setting_show_secondary_hints">Show Secondary Key Hints on Key Corners</string>
+
+    <!-- v1.7.0 Quick Settings Tile -->
+    <string name="tile_label">3Cols Keyboard</string>
+    <string name="tile_subtitle_enable">Tap to enable</string>
+    <string name="tile_subtitle_active">Active • Tap for previous</string>
+    <string name="tile_subtitle_back_to">Back to %1$s</string>
+    <string name="tile_subtitle_tap_switch">Tap to switch</string>
+    <string name="tile_switched_to">Switched to %1$s</string>
+    <string name="tile_switched_previous">Switched back to previous keyboard</string>
+
+    <string name="qs_tile_card_title">3. Quick Settings Tile (Fast Switch)</string>
+    <string name="qs_tile_card_desc">Switch between any keyboard and 3Cols Floating Keyboard from Android\'s Quick Settings shade, and tap again to return straight to your previous keyboard.</string>
+    <string name="qs_tile_mode_instant">Instant 1-Tap 2-Way Active</string>
+    <string name="qs_tile_mode_standard">Standard Mode</string>
+    <string name="btn_add_qs_tile">Add Quick Tile to Notification Shade</string>
+    <string name="btn_copy_adb_instant">Copy Optional Instant-Switch Command (ADB / Shizuku)</string>
+    <string name="qs_tile_added">3Cols Keyboard tile added to Quick Settings</string>
+    <string name="qs_tile_already_added">3Cols Keyboard tile is already in Quick Settings</string>
+    <string name="qs_tile_manual_hint">Swipe down Quick Settings, tap Edit (pencil), and drag "3Cols Keyboard" into your active tiles</string>
+    <string name="adb_cmd_copied">ADB grant command copied to clipboard</string>
 </resources>

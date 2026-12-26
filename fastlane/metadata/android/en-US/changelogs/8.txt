@@ -1,0 +1,5 @@
+- Eastern Arabic numerals (٠ ١ ٢ ٣) option for Arabic, Kurdish, and Persian (plus long-press 123 chip to switch live)
+- Thumb-friendly Bottom Toolbar option for effortless one-handed reach
+- Swipe Down on the top drag bar to collapse the floating keyboard immediately
+- Optional toggle to show or hide secondary character corner hints on keys
+- Added standard Fastlane store metadata (icon, descriptions, changelogs, and screenshots) for Komi Store and F-Droid

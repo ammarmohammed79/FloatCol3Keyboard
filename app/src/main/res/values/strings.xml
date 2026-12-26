@@ -190,4 +190,10 @@
     <string name="stat_peak_wpm">Peak WPM</string>
     <string name="btn_reset_stats">Reset Local Stats</string>
     <string name="stats_reset_done">Typing stats reset</string>
+
+    <!-- v1.6.0 Features -->
+    <string name="setting_eastern_numerals">Eastern Arabic Numerals (٠ ١ ٢ ٣) for Arabic/Kurdish/Persian</string>
+    <string name="setting_bottom_toolbar">Place Floating Toolbar at Bottom (Thumb-Friendly)</string>
+    <string name="setting_swipe_down_collapse">Swipe Down on Top Bar to Collapse Immediately</string>
+    <string name="setting_show_secondary_hints">Show Secondary Key Hints on Key Corners</string>
 </resources>

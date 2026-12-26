@@ -190,4 +190,10 @@
     <string name="stat_peak_wpm">أعلى سرعة WPM</string>
     <string name="btn_reset_stats">تصفير الإحصائيات</string>
     <string name="stats_reset_done">تم تصفير إحصائيات الكتابة</string>
+
+    <!-- ميزات v1.6.0 -->
+    <string name="setting_eastern_numerals">استخدام الأرقام العربية الشرقية (٠ ١ ٢ ٣) مع العربية والكردية والفارسية</string>
+    <string name="setting_bottom_toolbar">نقل شريط الأدوات العائم للأسفل (أقرب للإبهام)</string>
+    <string name="setting_swipe_down_collapse">السحب السريع لأسفل على الشريط العلوي لطيّ الكيبورد فوراً</string>
+    <string name="setting_show_secondary_hints">إظهار تلميحات الحروف الثانوية في زاوية الأزرار</string>
 </resources>

@@ -80,6 +80,7 @@ class FloatingKeyboardView(
         fun onRequestImePicker()
         fun onLayoutModeToggled(newMode: LayoutMode)
         fun onOpacityChanged(opacityPercent: Int)
+        fun onEasternNumeralsToggled(enabled: Boolean)
         fun onVoiceToggleRequested()
         fun onIncognitoToggled()
         fun onSuggestionClicked(word: String)
@@ -393,6 +394,7 @@ class FloatingKeyboardView(
 
         val alpha = (newSettings.opacityPercent / 100f).coerceIn(0.4f, 1.0f)
         floatingPanel.alpha = alpha
+        applyToolbarPlacement(newSettings.bottomToolbar)
         updateCollapsedHandleAppearance()
 
         rebuildVisuals()
@@ -402,6 +404,32 @@ class FloatingKeyboardView(
                 applyStoredOrDefaultPosition()
                 listener.onTouchableBoundsChanged()
             }
+        }
+    }
+
+    private var toolbarAtBottom: Boolean = false
+
+    private fun applyToolbarPlacement(atBottom: Boolean) {
+        if (toolbarAtBottom == atBottom) return
+        toolbarAtBottom = atBottom
+        panelContent.removeView(utilityBar)
+        panelContent.removeView(opacityStrip)
+
+        val utilLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26)).apply {
+            topMargin = dp(if (atBottom) 5 else 3)
+        }
+        val stripLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(4)
+        }
+
+        if (atBottom) {
+            val footerIdx = panelContent.indexOfChild(footerResizeRow).coerceAtLeast(0)
+            panelContent.addView(opacityStrip, footerIdx, stripLp)
+            panelContent.addView(utilityBar, footerIdx + 1, utilLp)
+        } else {
+            val headerIdx = panelContent.indexOfChild(headerBar).coerceAtLeast(0)
+            panelContent.addView(utilityBar, headerIdx + 1, utilLp)
+            panelContent.addView(opacityStrip, headerIdx + 2, stripLp)
         }
     }
 
@@ -519,6 +547,7 @@ class FloatingKeyboardView(
         dragZone.addView(gripIndicator, LayoutParams(dp(40), dp(4), Gravity.CENTER))
 
         var lastTapTime = 0L
+        var downTimeMs = 0L
         var downRawX = 0f
         var downRawY = 0f
         var startX = 0f
@@ -529,6 +558,7 @@ class FloatingKeyboardView(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dismissPopup()
+                    downTimeMs = System.currentTimeMillis()
                     downRawX = event.rawX
                     downRawY = event.rawY
                     startX = floatingPanel.x
@@ -557,6 +587,22 @@ class FloatingKeyboardView(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
+                        val elapsed = System.currentTimeMillis() - downTimeMs
+                        val dx = event.rawX - downRawX
+                        val dy = event.rawY - downRawY
+                        if (event.actionMasked == MotionEvent.ACTION_UP &&
+                            settings.swipeDownCollapse &&
+                            elapsed < 280L &&
+                            dy > dp(46) &&
+                            abs(dx) < dy * 0.55f
+                        ) {
+                            floatingPanel.x = startX
+                            floatingPanel.y = startY
+                            performKeyFeedback(dragZone)
+                            setCollapsed(true)
+                            return@setOnTouchListener true
+                        }
+
                         val finalPt = if (settings.snapToEdges) {
                             FloatingPositioner.snapToEdge(
                                 floatingPanel.x, floatingPanel.y,
@@ -972,6 +1018,18 @@ class FloatingKeyboardView(
                 clampActiveViewIntoBounds()
                 listener.onTouchableBoundsChanged()
             }
+        }.apply {
+            setOnLongClickListener {
+                if (!settings.language.isRtlScript) return@setOnLongClickListener false
+                performKeyFeedback(it)
+                dismissPopup()
+                val next = !settings.useEasternArabicNumerals
+                settings = settings.copy(useEasternArabicNumerals = next)
+                listener.onEasternNumeralsToggled(next)
+                showCommitFlash(it, if (next) "١٢٣" else "123")
+                rebuildVisuals()
+                true
+            }
         }
 
         val lp = { marginEndDp: Int ->
@@ -1232,6 +1290,8 @@ class FloatingKeyboardView(
         modeChip.typeface = resolveKeyTypeface(true)
         symChip.text = if (symbolsActive) {
             if (settings.language.isRtlScript) "أبج" else "ABC"
+        } else if (settings.useEasternArabicNumerals && settings.language.isRtlScript) {
+            "١٢٣"
         } else {
             "123"
         }
@@ -1673,7 +1733,8 @@ class FloatingKeyboardView(
             shiftState = shiftState,
             arabicOrder = settings.arabicOrder,
             customKeys = settings.customKeys,
-            symbolsPage = symbolsPage
+            symbolsPage = symbolsPage,
+            useEasternArabicNumerals = settings.useEasternArabicNumerals
         )
 
         val isCompact = settings.layoutMode == LayoutMode.COMPACT_3X4 && !symbolsActive
@@ -1790,7 +1851,7 @@ class FloatingKeyboardView(
             }
         }
 
-        if (!keySpec.subLabel.isNullOrEmpty() && keySpec.action != KeyAction.SHIFT) {
+        if (settings.showSecondaryHints && !keySpec.subLabel.isNullOrEmpty() && keySpec.action != KeyAction.SHIFT) {
             val subView = TextView(context).apply {
                 text = keySpec.subLabel
                 setTextColor(palette.keySubText)

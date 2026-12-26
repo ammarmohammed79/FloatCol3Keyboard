@@ -365,6 +365,10 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         preferences.saveOpacityPercent(opacityPercent)
     }
 
+    override fun onEasternNumeralsToggled(enabled: Boolean) {
+        preferences.saveUseEasternArabicNumerals(enabled)
+    }
+
     override fun onVoiceToggleRequested() {
         if (isVoiceListening) {
             stopVoiceListening()

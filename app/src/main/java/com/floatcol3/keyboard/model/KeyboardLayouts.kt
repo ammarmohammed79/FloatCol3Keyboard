@@ -16,10 +16,15 @@ object KeyboardLayouts {
         shiftState: ShiftState,
         arabicOrder: ArabicOrder = ArabicOrder.ALPHABETICAL,
         customKeys: Map<String, CustomKeyOverride> = emptyMap(),
-        symbolsPage: Int = 0
+        symbolsPage: Int = 0,
+        useEasternArabicNumerals: Boolean = false
     ): List<List<KeySpec>> {
         val bodyRows = when {
-            symbolsActive -> if (symbolsPage == 1) buildSymbolsPage2Rows(language) else buildSymbolsRows(language)
+            symbolsActive -> if (symbolsPage == 1) {
+                buildSymbolsPage2Rows(language, useEasternArabicNumerals)
+            } else {
+                buildSymbolsRows(language, useEasternArabicNumerals)
+            }
             mode == LayoutMode.DIRECT_3COL -> when (language) {
                 KeyboardLanguage.ARABIC ->
                     if (arabicOrder == ArabicOrder.FREQUENCY) buildArabicFrequencyRows() else buildArabicDirectRows()
@@ -338,14 +343,24 @@ object KeyboardLayouts {
         )
     }
 
-    private fun buildSymbolsRows(language: KeyboardLanguage): List<List<KeySpec>> {
+    private fun buildSymbolsRows(language: KeyboardLanguage, useEasternArabicNumerals: Boolean): List<List<KeySpec>> {
         val comma = if (language.isRtlScript) "،" else ","
         val qmark = if (language.isRtlScript) "؟" else "?"
+        val eastern = useEasternArabicNumerals && language.isRtlScript
+        fun digitKey(id: String, west: String, east: String, extraVariants: List<String> = emptyList()): KeySpec {
+            val primary = if (eastern) east else west
+            val alt = if (eastern) west else east
+            return key(id, primary, variants = listOf(alt) + extraVariants)
+        }
         return listOf(
-            row(key("sym_1", "1", variants = listOf("١")), key("sym_2", "2", variants = listOf("٢")), key("sym_3", "3", variants = listOf("٣"))),
-            row(key("sym_4", "4", variants = listOf("٤")), key("sym_5", "5", variants = listOf("٥")), key("sym_6", "6", variants = listOf("٦"))),
-            row(key("sym_7", "7", variants = listOf("٧")), key("sym_8", "8", variants = listOf("٨")), key("sym_9", "9", variants = listOf("٩"))),
-            row(key("sym_dot", ".", variants = listOf(":", ";", "…")), key("sym_0", "0", variants = listOf("٠", "+")), key("sym_comma", comma, variants = listOf(",", "،", "'", "\""))),
+            row(digitKey("sym_1", "1", "١"), digitKey("sym_2", "2", "٢"), digitKey("sym_3", "3", "٣")),
+            row(digitKey("sym_4", "4", "٤"), digitKey("sym_5", "5", "٥"), digitKey("sym_6", "6", "٦")),
+            row(digitKey("sym_7", "7", "٧"), digitKey("sym_8", "8", "٨"), digitKey("sym_9", "9", "٩")),
+            row(
+                key("sym_dot", ".", variants = listOf(":", ";", "…")),
+                digitKey("sym_0", "0", "٠", extraVariants = listOf("+")),
+                key("sym_comma", comma, variants = listOf(",", "،", "'", "\""))
+            ),
             row(key("sym_q", qmark, variants = listOf("?", "؟")), key("sym_ex", "!", variants = listOf("¡", "~")), key("sym_at", "@", variants = listOf("&", "%", "$"))),
             row(key("sym_hash", "#", variants = listOf("*", "^")), key("sym_minus", "-", variants = listOf("+", "=", "_")), key("sym_slash", "/", variants = listOf("\\", "|"))),
             row(
@@ -365,7 +380,8 @@ object KeyboardLayouts {
      * Symbols Page 2 (#+=) — strictly 3 columns x 7 rows:
      * Currencies, math symbols, arrows, quotes, and Arabic diacritics/ornaments for RTL scripts.
      */
-    private fun buildSymbolsPage2Rows(language: KeyboardLanguage): List<List<KeySpec>> {
+    private fun buildSymbolsPage2Rows(language: KeyboardLanguage, useEasternArabicNumerals: Boolean): List<List<KeySpec>> {
+        val backLabel = if (useEasternArabicNumerals && language.isRtlScript) "١٢٣" else "123"
         if (language.isRtlScript) {
             return listOf(
                 row(key("sym2_fatha", "َ", variants = listOf("ً")), key("sym2_damma", "ُ", variants = listOf("ٌ")), key("sym2_kasra", "ِ", variants = listOf("ٍ"))),
@@ -377,7 +393,7 @@ object KeyboardLayouts {
                 row(
                     key("sym2_lb", "[", variants = listOf("{", "<")),
                     key("sym2_rb", "]", variants = listOf("}", ">")),
-                    KeySpec(id = "sym2_back", label = "123", action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
+                    KeySpec(id = "sym2_back", label = backLabel, action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
                 )
             )
         }
@@ -391,7 +407,7 @@ object KeyboardLayouts {
             row(
                 key("sym2_colon", ":", variants = listOf(";")),
                 key("sym2_under", "_", variants = listOf("—", "•")),
-                KeySpec(id = "sym2_back", label = "123", action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
+                KeySpec(id = "sym2_back", label = backLabel, action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
             )
         )
     }

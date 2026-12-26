@@ -52,6 +52,10 @@ class KeyboardPreferences(context: Context) {
             edgePeekCollapsed = prefs.getBoolean(KEY_EDGE_PEEK, false),
             doubleSpacePeriod = prefs.getBoolean(KEY_DOUBLE_SPACE_PERIOD, true),
             autoCaps = prefs.getBoolean(KEY_AUTO_CAPS, true),
+            useEasternArabicNumerals = prefs.getBoolean(KEY_EASTERN_NUMERALS, false),
+            bottomToolbar = prefs.getBoolean(KEY_BOTTOM_TOOLBAR, false),
+            swipeDownCollapse = prefs.getBoolean(KEY_SWIPE_DOWN_COLLAPSE, true),
+            showSecondaryHints = prefs.getBoolean(KEY_SHOW_SECONDARY_HINTS, true),
             hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true),
             hapticStrength = prefs.getInt(KEY_HAPTIC_STRENGTH, 50).coerceIn(10, 100),
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, false),
@@ -142,6 +146,10 @@ class KeyboardPreferences(context: Context) {
     fun saveEdgePeekCollapsed(enabled: Boolean) = prefs.edit().putBoolean(KEY_EDGE_PEEK, enabled).apply()
     fun saveDoubleSpacePeriod(enabled: Boolean) = prefs.edit().putBoolean(KEY_DOUBLE_SPACE_PERIOD, enabled).apply()
     fun saveAutoCaps(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_CAPS, enabled).apply()
+    fun saveUseEasternArabicNumerals(enabled: Boolean) = prefs.edit().putBoolean(KEY_EASTERN_NUMERALS, enabled).apply()
+    fun saveBottomToolbar(enabled: Boolean) = prefs.edit().putBoolean(KEY_BOTTOM_TOOLBAR, enabled).apply()
+    fun saveSwipeDownCollapse(enabled: Boolean) = prefs.edit().putBoolean(KEY_SWIPE_DOWN_COLLAPSE, enabled).apply()
+    fun saveShowSecondaryHints(enabled: Boolean) = prefs.edit().putBoolean(KEY_SHOW_SECONDARY_HINTS, enabled).apply()
     fun saveHapticEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
     fun saveHapticStrength(strength: Int) = prefs.edit().putInt(KEY_HAPTIC_STRENGTH, strength.coerceIn(10, 100)).apply()
     fun saveSoundEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply()
@@ -352,7 +360,7 @@ class KeyboardPreferences(context: Context) {
     fun exportBackupJson(): String {
         val s = load()
         val root = JSONObject()
-        root.put("version", 3)
+        root.put("version", 4)
         root.put("language", s.language.name)
         root.put("enabledLanguages", s.enabledLanguages.joinToString(",") { it.name })
         root.put("layoutMode", s.layoutMode.name)
@@ -373,6 +381,10 @@ class KeyboardPreferences(context: Context) {
         root.put("edgePeekCollapsed", s.edgePeekCollapsed)
         root.put("doubleSpacePeriod", s.doubleSpacePeriod)
         root.put("autoCaps", s.autoCaps)
+        root.put("useEasternArabicNumerals", s.useEasternArabicNumerals)
+        root.put("bottomToolbar", s.bottomToolbar)
+        root.put("swipeDownCollapse", s.swipeDownCollapse)
+        root.put("showSecondaryHints", s.showSecondaryHints)
         root.put("hapticEnabled", s.hapticEnabled)
         root.put("hapticStrength", s.hapticStrength)
         root.put("soundEnabled", s.soundEnabled)
@@ -421,6 +433,10 @@ class KeyboardPreferences(context: Context) {
         if (root.has("edgePeekCollapsed")) ed.putBoolean(KEY_EDGE_PEEK, root.getBoolean("edgePeekCollapsed"))
         if (root.has("doubleSpacePeriod")) ed.putBoolean(KEY_DOUBLE_SPACE_PERIOD, root.getBoolean("doubleSpacePeriod"))
         if (root.has("autoCaps")) ed.putBoolean(KEY_AUTO_CAPS, root.getBoolean("autoCaps"))
+        if (root.has("useEasternArabicNumerals")) ed.putBoolean(KEY_EASTERN_NUMERALS, root.getBoolean("useEasternArabicNumerals"))
+        if (root.has("bottomToolbar")) ed.putBoolean(KEY_BOTTOM_TOOLBAR, root.getBoolean("bottomToolbar"))
+        if (root.has("swipeDownCollapse")) ed.putBoolean(KEY_SWIPE_DOWN_COLLAPSE, root.getBoolean("swipeDownCollapse"))
+        if (root.has("showSecondaryHints")) ed.putBoolean(KEY_SHOW_SECONDARY_HINTS, root.getBoolean("showSecondaryHints"))
         if (root.has("hapticEnabled")) ed.putBoolean(KEY_HAPTIC, root.getBoolean("hapticEnabled"))
         if (root.has("hapticStrength")) ed.putInt(KEY_HAPTIC_STRENGTH, root.getInt("hapticStrength").coerceIn(10, 100))
         if (root.has("soundEnabled")) ed.putBoolean(KEY_SOUND_ENABLED, root.getBoolean("soundEnabled"))
@@ -529,6 +545,10 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_EDGE_PEEK = "edge_peek_collapsed"
         private const val KEY_DOUBLE_SPACE_PERIOD = "double_space_period"
         private const val KEY_AUTO_CAPS = "auto_caps"
+        private const val KEY_EASTERN_NUMERALS = "use_eastern_arabic_numerals"
+        private const val KEY_BOTTOM_TOOLBAR = "bottom_toolbar"
+        private const val KEY_SWIPE_DOWN_COLLAPSE = "swipe_down_collapse"
+        private const val KEY_SHOW_SECONDARY_HINTS = "show_secondary_hints"
         private const val KEY_HAPTIC = "haptic_enabled"
         private const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         private const val KEY_SOUND_ENABLED = "sound_enabled"

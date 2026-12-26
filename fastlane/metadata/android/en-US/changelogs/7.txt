@@ -1,0 +1,4 @@
+- Live in-keyboard opacity slider (40%-100%) with quick presets
+- Built-in voice typing, double-space period, auto-capitalization, and Symbols Page 2 (#+=)
+- Long-press Globe key to open Android's system IME picker
+- Customizable floating toolbar, quick profiles, key font styles, custom photo background with dim overlay, smooth animations, and 100% on-device typing stats

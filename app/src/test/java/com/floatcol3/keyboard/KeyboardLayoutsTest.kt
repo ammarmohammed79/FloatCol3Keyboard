@@ -173,4 +173,28 @@ class KeyboardLayoutsTest {
             assertEquals(s, KeyShape.fromKey(s.key))
         }
     }
+
+    @Test
+    fun easternArabicNumeralsSwitchCorrectlyForRtlAndLatin() {
+        val arEastern = KeyboardLayouts.buildRows(
+            language = KeyboardLanguage.ARABIC,
+            mode = LayoutMode.DIRECT_3COL,
+            symbolsActive = true,
+            shiftState = ShiftState.OFF,
+            useEasternArabicNumerals = true
+        ).flatten()
+        assertEquals("١", arEastern.first { it.id == "sym_1" }.output)
+        assertEquals("٠", arEastern.first { it.id == "sym_0" }.output)
+        assertTrue(arEastern.first { it.id == "sym_1" }.longPressVariants.contains("1"))
+
+        val enStillWestern = KeyboardLayouts.buildRows(
+            language = KeyboardLanguage.ENGLISH,
+            mode = LayoutMode.DIRECT_3COL,
+            symbolsActive = true,
+            shiftState = ShiftState.OFF,
+            useEasternArabicNumerals = true
+        ).flatten()
+        assertEquals("1", enStillWestern.first { it.id == "sym_1" }.output)
+        assertEquals("0", enStillWestern.first { it.id == "sym_0" }.output)
+    }
 }

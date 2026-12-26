@@ -312,9 +312,16 @@ class MainActivity : AppCompatActivity() {
         }
         binding.swDoubleSpace.setOnCheckedChangeListener { _, isChecked -> preferences.saveDoubleSpacePeriod(isChecked) }
         binding.swAutoCaps.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoCaps(isChecked) }
+        binding.swEasternNumerals.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveUseEasternArabicNumerals(isChecked)
+            renderKeyEditorGrid()
+        }
         binding.swAutoReturnSym.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoReturnFromSymbols(isChecked) }
         binding.swSound.setOnCheckedChangeListener { _, isChecked -> preferences.saveSoundEnabled(isChecked) }
         binding.swFlickUp.setOnCheckedChangeListener { _, isChecked -> preferences.saveFlickUpEnabled(isChecked) }
+        binding.swShowSecondaryHints.setOnCheckedChangeListener { _, isChecked -> preferences.saveShowSecondaryHints(isChecked) }
+        binding.swSwipeDownCollapse.setOnCheckedChangeListener { _, isChecked -> preferences.saveSwipeDownCollapse(isChecked) }
+        binding.swBottomToolbar.setOnCheckedChangeListener { _, isChecked -> preferences.saveBottomToolbar(isChecked) }
         binding.swEdgePeek.setOnCheckedChangeListener { _, isChecked -> preferences.saveEdgePeekCollapsed(isChecked) }
         binding.swAutoExpandShortcuts.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoExpandShortcuts(isChecked) }
         binding.swAutoDayNight.setOnCheckedChangeListener { _, isChecked ->
@@ -510,9 +517,13 @@ class MainActivity : AppCompatActivity() {
         binding.swEmoji.isChecked = current.emojiEnabled
         binding.swDoubleSpace.isChecked = current.doubleSpacePeriod
         binding.swAutoCaps.isChecked = current.autoCaps
+        binding.swEasternNumerals.isChecked = current.useEasternArabicNumerals
         binding.swAutoReturnSym.isChecked = current.autoReturnFromSymbols
         binding.swSound.isChecked = current.soundEnabled
         binding.swFlickUp.isChecked = current.flickUpEnabled
+        binding.swShowSecondaryHints.isChecked = current.showSecondaryHints
+        binding.swSwipeDownCollapse.isChecked = current.swipeDownCollapse
+        binding.swBottomToolbar.isChecked = current.bottomToolbar
         binding.swEdgePeek.isChecked = current.edgePeekCollapsed
         binding.swAutoExpandShortcuts.isChecked = current.autoExpandShortcuts
         binding.swAutoDayNight.isChecked = current.autoDayNightTheme
@@ -874,7 +885,8 @@ class MainActivity : AppCompatActivity() {
             symbolsActive = editorSymbols,
             shiftState = ShiftState.OFF,
             arabicOrder = settings.arabicOrder,
-            customKeys = settings.customKeys
+            customKeys = settings.customKeys,
+            useEasternArabicNumerals = settings.useEasternArabicNumerals
         ).dropLast(1)
 
         val radius = when (settings.keyShape) {

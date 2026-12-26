@@ -333,6 +333,14 @@
                     android:textColor="@color/brand_on_surface" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swEasternNumerals"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/setting_eastern_numerals"
+                    android:textColor="@color/brand_on_surface" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swAutoReturnSym"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -354,6 +362,22 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="@string/setting_flick_up"
+                    android:textColor="@color/brand_on_surface" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swShowSecondaryHints"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/setting_show_secondary_hints"
+                    android:textColor="@color/brand_on_surface" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swSwipeDownCollapse"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/setting_swipe_down_collapse"
                     android:textColor="@color/brand_on_surface" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -438,6 +462,14 @@
                     <com.google.android.material.chip.Chip android:id="@+id/chipTbVoice" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tb_voice" />
                     <com.google.android.material.chip.Chip android:id="@+id/chipTbIncognito" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tb_incognito" />
                 </com.google.android.material.chip.ChipGroup>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swBottomToolbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/setting_bottom_toolbar"
+                    android:textColor="@color/brand_on_surface" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnMicPermission"

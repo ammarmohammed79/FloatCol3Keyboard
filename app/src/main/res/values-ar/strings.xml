@@ -141,4 +141,53 @@
     <string name="editor_cancel">إلغاء</string>
     <string name="editor_reset_all">استعادة جميع الأزرار الافتراضية</string>
     <string name="editor_reset_all_done">تمت استعادة جميع الأزرار والحروف الثانوية للافتراضي</string>
+
+    <!-- ميزات v1.5.0 -->
+    <string name="profiles_title">أوضاع سريعة جاهزة (Quick Profiles)</string>
+    <string name="profiles_desc">بدّل بنقرة واحدة بين إعدادات التصميم والشفافية والخط حسب استخدامك</string>
+    <string name="profile_chat">💬 دردشة</string>
+    <string name="profile_gaming">🎮 ألعاب / فيديو</string>
+    <string name="profile_work">💻 عمل / برمجة</string>
+    <string name="profile_applied">تم تطبيق الوضع بنجاح</string>
+
+    <string name="setting_double_space_period">النقر المزدوج على المسافة يضيف نقطة (. )</string>
+    <string name="setting_auto_caps">تكبير أول حرف تلقائياً في اللغات اللاتينية</string>
+
+    <string name="toolbar_title">تخصيص شريط الأدوات العائم</string>
+    <string name="toolbar_desc">اختر الأيقونات التي تظهر في أعلى الكيبورد (بما في ذلك شريط الشفافية المباشر والكتابة بالصوت)</string>
+    <string name="tb_clipboard">الحافظة</string>
+    <string name="tb_edit_pad">لوحة التحرير</string>
+    <string name="tb_calc">الحاسبة</string>
+    <string name="tb_emoji">الإيموجي</string>
+    <string name="tb_opacity">الشفافية</string>
+    <string name="tb_voice">المايك</string>
+    <string name="tb_incognito">التخفّي</string>
+    <string name="btn_mic_permission">تفعيل إذن الميكروفون للكتابة بالصوت</string>
+    <string name="mic_permission_granted">تم منح إذن الميكروفون للكتابة بالصوت</string>
+    <string name="mic_permission_denied">إذن الميكروفون مطلوب لاستخدام الكتابة بالصوت</string>
+
+    <string name="setting_font_style">نمط خط الأزرار</string>
+    <string name="font_default">افتراضي</string>
+    <string name="font_mono">أحادي (Mono)</string>
+    <string name="font_serif">كلاسيكي (Serif)</string>
+    <string name="font_condensed">مكثّف</string>
+
+    <string name="bg_photo_title">خلفية صورة مخصّصة للكيبورد</string>
+    <string name="bg_photo_none">لا توجد صورة خلفية مختارة</string>
+    <string name="bg_photo_active">صورة الخلفية المخصّصة مفعّلة</string>
+    <string name="btn_pick_photo">اختيار صورة</string>
+    <string name="btn_clear_photo">إزالة الصورة</string>
+    <string name="setting_bg_dim">تعتيم الصورة لوضوح الأزرار</string>
+    <string name="bg_photo_saved">تم تطبيق صورة الخلفية المخصّصة</string>
+    <string name="bg_photo_cleared">تمت إزالة صورة الخلفية</string>
+    <string name="bg_photo_failed">تعذّر تحميل الصورة المختارة</string>
+
+    <string name="stats_title">إحصائيات الكتابة المحلية (على جهازك فقط)</string>
+    <string name="stats_desc">عدّادات خاصة تُحفظ محلياً فقط وتتوقف تلقائياً في وضع التخفّي وحقول كلمات المرور</string>
+    <string name="stat_words">الكلمات</string>
+    <string name="stat_keys">الضغطات</string>
+    <string name="stat_shortcuts">الاختصارات</string>
+    <string name="stat_peak_wpm">أعلى سرعة WPM</string>
+    <string name="btn_reset_stats">تصفير الإحصائيات</string>
+    <string name="stats_reset_done">تم تصفير إحصائيات الكتابة</string>
 </resources>

@@ -1,11 +1,16 @@
 package com.floatcol3.keyboard.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -31,17 +36,21 @@ import com.floatcol3.keyboard.databinding.ActivityMainBinding
 import com.floatcol3.keyboard.model.ArabicOrder
 import com.floatcol3.keyboard.model.CustomKeyOverride
 import com.floatcol3.keyboard.model.KeyAction
+import com.floatcol3.keyboard.model.KeyFontStyle
 import com.floatcol3.keyboard.model.KeyShape
 import com.floatcol3.keyboard.model.KeySpec
 import com.floatcol3.keyboard.model.KeyboardLanguage
 import com.floatcol3.keyboard.model.KeyboardLayouts
 import com.floatcol3.keyboard.model.KeyboardTheme
 import com.floatcol3.keyboard.model.LayoutMode
+import com.floatcol3.keyboard.model.QuickProfile
 import com.floatcol3.keyboard.model.ShiftState
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -52,9 +61,34 @@ class MainActivity : AppCompatActivity() {
     private var editorSymbols: Boolean = false
     private var updatingThemeChips: Boolean = false
     private var updatingLangChips: Boolean = false
+    private var updatingToolbarChips: Boolean = false
+    private var updatingFontChips: Boolean = false
 
     private var swapModeActive: Boolean = false
     private var pendingSwapKey: KeySpec? = null
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            Toast.makeText(
+                this,
+                if (granted) R.string.mic_permission_granted else R.string.mic_permission_denied,
+                Toast.LENGTH_SHORT
+            ).show()
+            updateMicPermissionButton()
+        }
+
+    private val pickPhotoLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val savedPath = saveResizedBackgroundPhoto(uri)
+            if (savedPath != null) {
+                preferences.saveBackgroundImage(savedPath)
+                syncUiFromPreferences()
+                Toast.makeText(this, R.string.bg_photo_saved, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, R.string.bg_photo_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
 
     private val exportBackupLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -95,6 +129,13 @@ class MainActivity : AppCompatActivity() {
         setupButtons()
         setupListeners()
         syncUiFromPreferences()
+        handleMicIntentIfNeeded(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMicIntentIfNeeded(intent)
     }
 
     override fun onResume() {
@@ -102,6 +143,59 @@ class MainActivity : AppCompatActivity() {
         refreshImeStatus()
         syncUiFromPreferences()
     }
+
+    private fun handleMicIntentIfNeeded(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) {
+            intent.removeExtra(EXTRA_REQUEST_MIC)
+            requestMicPermission()
+        }
+    }
+
+    private fun requestMicPermission() {
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            Toast.makeText(this, R.string.mic_permission_granted, Toast.LENGTH_SHORT).show()
+            updateMicPermissionButton()
+        } else {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun updateMicPermissionButton() {
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        binding.btnMicPermission.visibility = if (granted) View.GONE else View.VISIBLE
+    }
+
+    private fun saveResizedBackgroundPhoto(uri: Uri): String? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val maxDim = 720
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxDim * 2 || bounds.outHeight / sampleSize > maxDim * 2) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+            ?: return@runCatching null
+
+        val scale = minOf(1f, maxDim.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1))
+        val finalBmp = if (scale < 0.99f) {
+            val w = (raw.width * scale).toInt().coerceAtLeast(1)
+            val h = (raw.height * scale).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(raw, w, h, true).also {
+                if (it !== raw) raw.recycle()
+            }
+        } else {
+            raw
+        }
+
+        val outFile = File(filesDir, "kb_bg.jpg")
+        FileOutputStream(outFile).use { fos ->
+            finalBmp.compress(Bitmap.CompressFormat.JPEG, 86, fos)
+        }
+        finalBmp.recycle()
+        outFile.absolutePath
+    }.getOrNull()
 
     private fun applyEdgeToEdgeInsets() {
         val basePadding = dp(20)
@@ -125,6 +219,39 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectIme.setOnClickListener {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnProfileChat.setOnClickListener {
+            preferences.applyQuickProfile(QuickProfile.CHAT)
+            syncUiFromPreferences()
+            Toast.makeText(this, R.string.profile_applied, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnProfileGaming.setOnClickListener {
+            preferences.applyQuickProfile(QuickProfile.GAMING)
+            syncUiFromPreferences()
+            Toast.makeText(this, R.string.profile_applied, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnProfileWork.setOnClickListener {
+            preferences.applyQuickProfile(QuickProfile.WORK)
+            syncUiFromPreferences()
+            Toast.makeText(this, R.string.profile_applied, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnMicPermission.setOnClickListener {
+            requestMicPermission()
+        }
+
+        binding.btnPickBgPhoto.setOnClickListener {
+            pickPhotoLauncher.launch(arrayOf("image/*"))
+        }
+
+        binding.btnClearBgPhoto.setOnClickListener {
+            runCatching { File(filesDir, "kb_bg.jpg").delete() }
+            preferences.saveBackgroundImage("")
+            syncUiFromPreferences()
+            Toast.makeText(this, R.string.bg_photo_cleared, Toast.LENGTH_SHORT).show()
         }
 
         binding.btnChooseDayNight.setOnClickListener {
@@ -154,6 +281,12 @@ class MainActivity : AppCompatActivity() {
             showAddShortcutDialog()
         }
 
+        binding.btnResetStats.setOnClickListener {
+            preferences.resetTypingStats()
+            renderTypingStats()
+            Toast.makeText(this, R.string.stats_reset_done, Toast.LENGTH_SHORT).show()
+        }
+
         binding.btnExportBackup.setOnClickListener {
             exportBackupLauncher.launch("floatcol3-backup.json")
         }
@@ -169,7 +302,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.swSuggestions.setOnCheckedChangeListener { _, isChecked -> preferences.saveSuggestionsEnabled(isChecked) }
-        binding.swEmoji.setOnCheckedChangeListener { _, isChecked -> preferences.saveEmojiEnabled(isChecked) }
+        binding.swEmoji.setOnCheckedChangeListener { _, isChecked ->
+            preferences.saveEmojiEnabled(isChecked)
+            if (!updatingToolbarChips) {
+                updatingToolbarChips = true
+                binding.chipTbEmoji.isChecked = isChecked
+                updatingToolbarChips = false
+            }
+        }
+        binding.swDoubleSpace.setOnCheckedChangeListener { _, isChecked -> preferences.saveDoubleSpacePeriod(isChecked) }
+        binding.swAutoCaps.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoCaps(isChecked) }
         binding.swAutoReturnSym.setOnCheckedChangeListener { _, isChecked -> preferences.saveAutoReturnFromSymbols(isChecked) }
         binding.swSound.setOnCheckedChangeListener { _, isChecked -> preferences.saveSoundEnabled(isChecked) }
         binding.swFlickUp.setOnCheckedChangeListener { _, isChecked -> preferences.saveFlickUpEnabled(isChecked) }
@@ -178,6 +320,22 @@ class MainActivity : AppCompatActivity() {
         binding.swAutoDayNight.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveAutoDayNight(isChecked)
             renderKeyEditorGrid()
+        }
+
+        // Customizable Floating Toolbar multi-select chips
+        binding.cgToolbarButtons.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (updatingToolbarChips) return@setOnCheckedStateChangeListener
+            val emojiChecked = R.id.chipTbEmoji in checkedIds
+            preferences.saveEmojiEnabled(emojiChecked)
+            binding.swEmoji.isChecked = emojiChecked
+            preferences.saveToolbarVisibility(
+                clipboard = R.id.chipTbClipboard in checkedIds,
+                editPad = R.id.chipTbEditPad in checkedIds,
+                calc = R.id.chipTbCalc in checkedIds,
+                opacity = R.id.chipTbOpacity in checkedIds,
+                voice = R.id.chipTbVoice in checkedIds,
+                incognito = R.id.chipTbIncognito in checkedIds
+            )
         }
 
         // Enabled Languages multi-select chips
@@ -258,6 +416,24 @@ class MainActivity : AppCompatActivity() {
             renderKeyEditorGrid()
         }
 
+        binding.cgFontStyle.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (updatingFontChips) return@setOnCheckedStateChangeListener
+            val style = when (checkedIds.firstOrNull()) {
+                R.id.chipFontMono -> KeyFontStyle.MONOSPACE
+                R.id.chipFontSerif -> KeyFontStyle.SERIF
+                R.id.chipFontCondensed -> KeyFontStyle.SANS_CONDENSED
+                else -> KeyFontStyle.DEFAULT
+            }
+            preferences.saveKeyFontStyle(style)
+            renderKeyEditorGrid()
+        }
+
+        binding.sbBgDim.setOnSeekBarChangeListener(simpleSeekListener { progress, fromUser ->
+            val dim = MIN_BG_DIM + progress
+            binding.tvBgDimValue.text = "$dim%"
+            if (fromUser) preferences.saveBackgroundDimPercent(dim)
+        })
+
         binding.rgLayoutMode.setOnCheckedChangeListener { _, checkedId ->
             val mode = if (checkedId == R.id.rbCompactMode) LayoutMode.COMPACT_3X4 else LayoutMode.DIRECT_3COL
             preferences.saveLayoutMode(mode)
@@ -332,12 +508,26 @@ class MainActivity : AppCompatActivity() {
 
         binding.swSuggestions.isChecked = current.suggestionsEnabled
         binding.swEmoji.isChecked = current.emojiEnabled
+        binding.swDoubleSpace.isChecked = current.doubleSpacePeriod
+        binding.swAutoCaps.isChecked = current.autoCaps
         binding.swAutoReturnSym.isChecked = current.autoReturnFromSymbols
         binding.swSound.isChecked = current.soundEnabled
         binding.swFlickUp.isChecked = current.flickUpEnabled
         binding.swEdgePeek.isChecked = current.edgePeekCollapsed
         binding.swAutoExpandShortcuts.isChecked = current.autoExpandShortcuts
         binding.swAutoDayNight.isChecked = current.autoDayNightTheme
+
+        // Toolbar buttons
+        updatingToolbarChips = true
+        binding.chipTbClipboard.isChecked = current.showClipboardBtn
+        binding.chipTbEditPad.isChecked = current.showEditPadBtn
+        binding.chipTbCalc.isChecked = current.showCalcBtn
+        binding.chipTbEmoji.isChecked = current.emojiEnabled
+        binding.chipTbOpacity.isChecked = current.showOpacityBtn
+        binding.chipTbVoice.isChecked = current.showVoiceBtn
+        binding.chipTbIncognito.isChecked = current.showIncognitoBtn
+        updatingToolbarChips = false
+        updateMicPermissionButton()
 
         // Active Languages
         updatingLangChips = true
@@ -383,6 +573,23 @@ class MainActivity : AppCompatActivity() {
         }
         binding.cgKeyShape.check(shapeChipId)
 
+        updatingFontChips = true
+        val fontChipId = when (current.keyFontStyle) {
+            KeyFontStyle.DEFAULT -> R.id.chipFontDefault
+            KeyFontStyle.MONOSPACE -> R.id.chipFontMono
+            KeyFontStyle.SERIF -> R.id.chipFontSerif
+            KeyFontStyle.SANS_CONDENSED -> R.id.chipFontCondensed
+        }
+        binding.cgFontStyle.check(fontChipId)
+        updatingFontChips = false
+
+        val hasPhoto = current.backgroundImagePath.isNotBlank() && File(current.backgroundImagePath).exists()
+        binding.tvBgPhotoStatus.setText(if (hasPhoto) R.string.bg_photo_active else R.string.bg_photo_none)
+        binding.tvBgPhotoStatus.setTextColor(ContextCompat.getColor(this, if (hasPhoto) R.color.status_ok else R.color.brand_muted))
+        binding.btnClearBgPhoto.isEnabled = hasPhoto
+        binding.sbBgDim.progress = (current.backgroundDimPercent - MIN_BG_DIM).coerceIn(0, 70)
+        binding.tvBgDimValue.text = "${current.backgroundDimPercent}%"
+
         if (current.layoutMode == LayoutMode.DIRECT_3COL) binding.rbDirectMode.isChecked = true
         else binding.rbCompactMode.isChecked = true
 
@@ -398,7 +605,7 @@ class MainActivity : AppCompatActivity() {
         binding.sbKeyFont.progress = (current.keyTextSizeSp - MIN_KEY_FONT_SP).coerceIn(0, 10)
         binding.tvKeyFontValue.text = "${current.keyTextSizeSp} sp"
 
-        binding.sbOpacity.progress = (current.opacityPercent - MIN_OPACITY).coerceIn(0, 40)
+        binding.sbOpacity.progress = (current.opacityPercent - MIN_OPACITY).coerceIn(0, 60)
         binding.tvOpacityValue.text = "${current.opacityPercent}%"
 
         binding.sbLongPress.progress = ((current.longPressDelayMs - MIN_LONG_PRESS_MS) / 10).coerceIn(0, 45)
@@ -414,6 +621,15 @@ class MainActivity : AppCompatActivity() {
         updateSwapButtonUI()
         renderKeyEditorGrid()
         renderShortcutsList()
+        renderTypingStats()
+    }
+
+    private fun renderTypingStats() {
+        val stats = preferences.loadTypingStats()
+        binding.tvStatWords.text = stats.totalWords.toString()
+        binding.tvStatKeys.text = stats.totalKeys.toString()
+        binding.tvStatShortcuts.text = stats.shortcutsExpanded.toString()
+        binding.tvStatPeakWpm.text = stats.peakWpm.toString()
     }
 
     private fun showDayNightThemeDialog() {
@@ -709,7 +925,8 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     setTextColor(if (isSwapSelected) palette.accentText else palette.keyText)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    setTypeface(typeface, if (settings.boldKeys || isCustomized || isSwapSelected) Typeface.BOLD else Typeface.NORMAL)
+                    val isBold = settings.boldKeys || isCustomized || isSwapSelected
+                    typeface = resolveFontTypeface(settings.keyFontStyle, isBold)
                     includeFontPadding = false
                 }
                 card.addView(
@@ -937,14 +1154,26 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         }
 
+    private fun resolveFontTypeface(fontStyle: KeyFontStyle, bold: Boolean): Typeface {
+        val style = if (bold) Typeface.BOLD else Typeface.NORMAL
+        return when (fontStyle) {
+            KeyFontStyle.DEFAULT -> Typeface.create(Typeface.DEFAULT, style)
+            KeyFontStyle.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, style)
+            KeyFontStyle.SERIF -> Typeface.create(Typeface.SERIF, style)
+            KeyFontStyle.SANS_CONDENSED -> Typeface.create("sans-serif-condensed", style)
+        }
+    }
+
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
+        const val EXTRA_REQUEST_MIC = "request_mic_permission"
         private const val MIN_WIDTH_DP = 156
         private const val MIN_KEY_HEIGHT_DP = 28
         private const val MIN_KEY_FONT_SP = 12
-        private const val MIN_OPACITY = 60
+        private const val MIN_OPACITY = 40
+        private const val MIN_BG_DIM = 15
         private const val MIN_LONG_PRESS_MS = 200
         private const val MIN_HAPTIC_STRENGTH = 10
     }

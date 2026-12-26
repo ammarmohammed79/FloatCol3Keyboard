@@ -141,4 +141,53 @@
     <string name="editor_cancel">Cancel</string>
     <string name="editor_reset_all">Reset All Custom Keys</string>
     <string name="editor_reset_all_done">All custom keys restored to default</string>
+
+    <!-- v1.5.0 Features -->
+    <string name="profiles_title">Quick Profiles (One-Tap Presets)</string>
+    <string name="profiles_desc">Instantly switch keyboard layout, opacity, and font for your current activity</string>
+    <string name="profile_chat">💬 Chat</string>
+    <string name="profile_gaming">🎮 Gaming</string>
+    <string name="profile_work">💻 Work / Code</string>
+    <string name="profile_applied">Profile applied</string>
+
+    <string name="setting_double_space_period">Double-Space Inserts Period (. )</string>
+    <string name="setting_auto_caps">Auto-Capitalize First Letter (Latin)</string>
+
+    <string name="toolbar_title">Customizable Floating Toolbar</string>
+    <string name="toolbar_desc">Choose which quick tools appear in the top icon bar (including live in-keyboard opacity &amp; voice typing)</string>
+    <string name="tb_clipboard">Clipboard</string>
+    <string name="tb_edit_pad">Edit Pad</string>
+    <string name="tb_calc">Calculator</string>
+    <string name="tb_emoji">Emoji</string>
+    <string name="tb_opacity">Live Opacity</string>
+    <string name="tb_voice">Voice Mic</string>
+    <string name="tb_incognito">Incognito</string>
+    <string name="btn_mic_permission">Enable Microphone for Voice Typing</string>
+    <string name="mic_permission_granted">Microphone permission granted for voice typing</string>
+    <string name="mic_permission_denied">Microphone permission is required for voice typing</string>
+
+    <string name="setting_font_style">Key Font Style</string>
+    <string name="font_default">Default</string>
+    <string name="font_mono">Monospace</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_condensed">Condensed</string>
+
+    <string name="bg_photo_title">Custom Background Photo</string>
+    <string name="bg_photo_none">No custom photo selected</string>
+    <string name="bg_photo_active">Custom photo active</string>
+    <string name="btn_pick_photo">Choose Photo</string>
+    <string name="btn_clear_photo">Clear Photo</string>
+    <string name="setting_bg_dim">Photo Dim Overlay</string>
+    <string name="bg_photo_saved">Custom background photo applied</string>
+    <string name="bg_photo_cleared">Custom background photo cleared</string>
+    <string name="bg_photo_failed">Could not load selected image</string>
+
+    <string name="stats_title">Local Typing Stats (100% On-Device)</string>
+    <string name="stats_desc">Private counters stored only on your phone (paused in Incognito &amp; password fields)</string>
+    <string name="stat_words">Words</string>
+    <string name="stat_keys">Keystrokes</string>
+    <string name="stat_shortcuts">Shortcuts</string>
+    <string name="stat_peak_wpm">Peak WPM</string>
+    <string name="btn_reset_stats">Reset Local Stats</string>
+    <string name="stats_reset_done">Typing stats reset</string>
 </resources>

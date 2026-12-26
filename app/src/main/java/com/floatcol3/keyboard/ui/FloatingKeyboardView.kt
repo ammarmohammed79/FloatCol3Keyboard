@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -25,10 +28,12 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.floatcol3.keyboard.R
@@ -38,6 +43,7 @@ import com.floatcol3.keyboard.engine.MiniCalculatorEngine
 import com.floatcol3.keyboard.model.EmojiCatalog
 import com.floatcol3.keyboard.model.EnterIconType
 import com.floatcol3.keyboard.model.KeyAction
+import com.floatcol3.keyboard.model.KeyFontStyle
 import com.floatcol3.keyboard.model.KeyShape
 import com.floatcol3.keyboard.model.KeySpec
 import com.floatcol3.keyboard.model.KeyStyle
@@ -47,13 +53,15 @@ import com.floatcol3.keyboard.model.KeyboardSettings
 import com.floatcol3.keyboard.model.KeyboardThemePalette
 import com.floatcol3.keyboard.model.LayoutMode
 import com.floatcol3.keyboard.model.ShiftState
+import java.io.File
 import kotlin.math.abs
 
 /**
- * Draggable, resizable, floating vertical 3-column keyboard view (v1.4.0).
- * Supports Flick-Up instant secondary keys, 3-Column Editing Pad, Mini Calculator,
- * Smart Clipboard, optional Emoji & Suggestions, Incognito mode, Auto Day/Night theme,
- * Edge Peek collapsed tab, and Portrait/Landscape position memory.
+ * Draggable, resizable, floating vertical 3-column keyboard view (v1.5.0).
+ * Supports live in-keyboard opacity slider, custom photo background with dim overlay,
+ * customizable toolbar, voice typing indicator, symbols page 2 (#+=), key font styles,
+ * long-press Globe IME picker, Flick-Up secondary keys, Editing Pad, Mini Calculator,
+ * Smart Clipboard, optional Emoji & Suggestions, Incognito mode, and smooth animations.
  */
 class FloatingKeyboardView(
     context: Context,
@@ -69,7 +77,10 @@ class FloatingKeyboardView(
         fun onKeyPressed(key: KeySpec)
         fun onVariantSelected(text: String)
         fun onLanguageToggled(newLanguage: KeyboardLanguage)
+        fun onRequestImePicker()
         fun onLayoutModeToggled(newMode: LayoutMode)
+        fun onOpacityChanged(opacityPercent: Int)
+        fun onVoiceToggleRequested()
         fun onIncognitoToggled()
         fun onSuggestionClicked(word: String)
         fun onMoveCursor(delta: Int)
@@ -95,6 +106,7 @@ class FloatingKeyboardView(
 
     private var settings: KeyboardSettings = KeyboardSettings()
     private var symbolsActive: Boolean = false
+    private var symbolsPage: Int = 0
     private var shiftState: ShiftState = ShiftState.OFF
     private var enterIconType: EnterIconType = EnterIconType.RETURN
     private var isCollapsed: Boolean = false
@@ -102,6 +114,8 @@ class FloatingKeyboardView(
     private var activeDrawer: ActiveDrawer = ActiveDrawer.KEYS
     private var selectedEmojiCategory: Int = 0
     private var isIncognitoVisual: Boolean = false
+    private var isVoiceListening: Boolean = false
+    private var opacityStripVisible: Boolean = false
     private var editSelectMode: Boolean = false
     private var calcExpression: String = ""
 
@@ -109,9 +123,19 @@ class FloatingKeyboardView(
     private var recentEmojis: List<String> = emptyList()
     private var clipItems: List<ClipboardStore.ClipItem> = emptyList()
 
-    private val floatingPanel: LinearLayout
+    private var cachedBgPath: String = ""
+    private var cachedBgModTime: Long = -1L
+    private var cachedBgBitmap: Bitmap? = null
+
+    private val floatingPanel: FrameLayout
+    private val bgImageView: ImageView
+    private val bgDimView: View
+    private val panelContent: LinearLayout
+    private val panelBorderOverlay: View
+
     private val headerBar: LinearLayout
     private val utilityBar: LinearLayout
+    private val opacityStrip: LinearLayout
     private val suggestionsBar: LinearLayout
     private val modeBar: LinearLayout
     private val keysContainer: LinearLayout
@@ -133,7 +157,14 @@ class FloatingKeyboardView(
     private lateinit var editPadBtn: ImageView
     private lateinit var calcBtn: ImageView
     private lateinit var emojiBtn: ImageView
+    private lateinit var opacityBtn: ImageView
+    private lateinit var voiceBtn: ImageView
     private lateinit var incognitoBtn: ImageView
+
+    private lateinit var opacitySeekBar: SeekBar
+    private lateinit var opacityValueLabel: TextView
+    private val opacityPresetViews = mutableListOf<Pair<Int, TextView>>()
+    private var updatingOpacitySeekInternally = false
 
     private lateinit var langChipContainer: FrameLayout
     private lateinit var langGlobeIcon: ImageView
@@ -151,17 +182,47 @@ class FloatingKeyboardView(
         clipChildren = false
         clipToPadding = false
 
-        floatingPanel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        floatingPanel = FrameLayout(context).apply {
             layoutDirection = LAYOUT_DIRECTION_LTR
             elevation = dp(12).toFloat()
-            setPadding(dp(6), dp(6), dp(6), dp(4))
             isClickable = true
+            isFocusable = false
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(18).toFloat())
+                }
+            }
+        }
+
+        bgImageView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+
+        bgDimView = View(context).apply {
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+
+        panelContent = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            setPadding(dp(6), dp(6), dp(6), dp(4))
+        }
+
+        panelBorderOverlay = View(context).apply {
+            visibility = View.GONE
+            isClickable = false
             isFocusable = false
         }
 
         headerBar = buildHeaderBar()
         utilityBar = buildUtilityBar()
+        opacityStrip = buildOpacityStrip()
         suggestionsBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = LAYOUT_DIRECTION_LTR
@@ -194,16 +255,22 @@ class FloatingKeyboardView(
         }
         footerResizeRow = buildResizeFooter()
 
-        floatingPanel.addView(headerBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(utilityBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26)).apply { topMargin = dp(3) })
-        floatingPanel.addView(suggestionsBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28)).apply { topMargin = dp(3) })
-        floatingPanel.addView(modeBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(5) })
-        floatingPanel.addView(keysContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(emojiPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(clipboardPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(editPadPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(calcPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        floatingPanel.addView(footerResizeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(16)).apply { topMargin = dp(2) })
+        panelContent.addView(headerBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(utilityBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26)).apply { topMargin = dp(3) })
+        panelContent.addView(opacityStrip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        panelContent.addView(suggestionsBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28)).apply { topMargin = dp(3) })
+        panelContent.addView(modeBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(5) })
+        panelContent.addView(keysContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(emojiPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(clipboardPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(editPadPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(calcPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        panelContent.addView(footerResizeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(16)).apply { topMargin = dp(2) })
+
+        floatingPanel.addView(bgImageView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        floatingPanel.addView(bgDimView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        floatingPanel.addView(panelContent, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        floatingPanel.addView(panelBorderOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         addView(floatingPanel, LayoutParams(dp(settings.widthDp), LayoutParams.WRAP_CONTENT))
 
@@ -258,6 +325,42 @@ class FloatingKeyboardView(
 
     private fun activePalette(): KeyboardThemePalette = settings.resolvePalette(isSystemNightMode())
 
+    private fun hasCustomPhotoBackground(): Boolean = cachedBgBitmap != null
+
+    private fun resolveKeyTypeface(bold: Boolean): Typeface {
+        val style = if (bold) Typeface.BOLD else Typeface.NORMAL
+        return when (settings.keyFontStyle) {
+            KeyFontStyle.DEFAULT -> Typeface.create(Typeface.DEFAULT, style)
+            KeyFontStyle.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, style)
+            KeyFontStyle.SERIF -> Typeface.create(Typeface.SERIF, style)
+            KeyFontStyle.SANS_CONDENSED -> Typeface.create("sans-serif-condensed", style)
+        }
+    }
+
+    private fun refreshBackgroundBitmap() {
+        val path = settings.backgroundImagePath.trim()
+        if (path.isEmpty()) {
+            cachedBgPath = ""
+            cachedBgModTime = -1L
+            cachedBgBitmap = null
+            return
+        }
+        val file = File(path)
+        if (!file.exists() || !file.isFile) {
+            cachedBgPath = ""
+            cachedBgModTime = -1L
+            cachedBgBitmap = null
+            return
+        }
+        val mod = file.lastModified()
+        if (path == cachedBgPath && mod == cachedBgModTime && cachedBgBitmap != null) {
+            return
+        }
+        cachedBgBitmap = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+        cachedBgPath = path
+        cachedBgModTime = mod
+    }
+
     fun applySettings(newSettings: KeyboardSettings, forceReposition: Boolean = false) {
         val prevWidth = settings.widthDp
         val posReset = newSettings.posX < 0f && newSettings.posY < 0f &&
@@ -267,6 +370,20 @@ class FloatingKeyboardView(
         if (!newSettings.emojiEnabled && activeDrawer == ActiveDrawer.EMOJI) {
             activeDrawer = ActiveDrawer.KEYS
         }
+        if (!newSettings.showClipboardBtn && activeDrawer == ActiveDrawer.CLIPBOARD) {
+            activeDrawer = ActiveDrawer.KEYS
+        }
+        if (!newSettings.showEditPadBtn && activeDrawer == ActiveDrawer.EDITING) {
+            activeDrawer = ActiveDrawer.KEYS
+        }
+        if (!newSettings.showCalcBtn && activeDrawer == ActiveDrawer.CALC) {
+            activeDrawer = ActiveDrawer.KEYS
+        }
+        if (!newSettings.showOpacityBtn && opacityStripVisible) {
+            opacityStripVisible = false
+        }
+
+        refreshBackgroundBitmap()
 
         if (prevWidth != newSettings.widthDp) {
             floatingPanel.layoutParams = (floatingPanel.layoutParams as LayoutParams).apply {
@@ -274,7 +391,7 @@ class FloatingKeyboardView(
             }
         }
 
-        val alpha = (newSettings.opacityPercent / 100f).coerceIn(0.6f, 1.0f)
+        val alpha = (newSettings.opacityPercent / 100f).coerceIn(0.4f, 1.0f)
         floatingPanel.alpha = alpha
         updateCollapsedHandleAppearance()
 
@@ -292,6 +409,16 @@ class FloatingKeyboardView(
         if (isIncognitoVisual != active) {
             isIncognitoVisual = active
             rebuildVisuals()
+        }
+    }
+
+    fun setVoiceListening(listening: Boolean) {
+        if (isVoiceListening != listening) {
+            isVoiceListening = listening
+            updateToolbarAppearance()
+            if (listening) {
+                showCommitFlash(voiceBtn, "🎤")
+            }
         }
     }
 
@@ -320,10 +447,18 @@ class FloatingKeyboardView(
     fun setSymbolsActive(active: Boolean) {
         if (symbolsActive != active) {
             symbolsActive = active
+            symbolsPage = 0
             dismissPopup()
             if (active) activeDrawer = ActiveDrawer.KEYS
             rebuildVisuals()
         }
+    }
+
+    fun toggleSymbolsPage() {
+        symbolsPage = if (symbolsPage == 0) 1 else 0
+        dismissPopup()
+        rebuildKeysOnly()
+        animateViewIn(keysContainer)
     }
 
     fun setEnterIcon(iconType: EnterIconType) {
@@ -478,7 +613,8 @@ class FloatingKeyboardView(
     }
 
     /**
-     * Compact icon utility strip: [Clipboard] [Edit Pad] [Calculator] [Emoji (optional)] [Incognito]
+     * Customizable compact icon utility strip:
+     * [Clipboard] [Edit Pad] [Calculator] [Emoji] [Live Opacity] [Voice] [Incognito]
      */
     private fun buildUtilityBar(): LinearLayout {
         val bar = LinearLayout(context).apply {
@@ -490,7 +626,7 @@ class FloatingKeyboardView(
         fun iconBtn(resId: Int, onClick: (View) -> Unit): ImageView = ImageView(context).apply {
             setImageResource(resId)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(3), dp(4), dp(3), dp(4))
             setOnClickListener {
                 performKeyFeedback(it)
                 dismissPopup()
@@ -501,6 +637,14 @@ class FloatingKeyboardView(
         fun toggleDrawer(drawer: ActiveDrawer) {
             activeDrawer = if (activeDrawer == drawer) ActiveDrawer.KEYS else drawer
             rebuildVisuals()
+            val targetView = when (activeDrawer) {
+                ActiveDrawer.KEYS -> keysContainer
+                ActiveDrawer.EMOJI -> emojiPanel
+                ActiveDrawer.CLIPBOARD -> clipboardPanel
+                ActiveDrawer.EDITING -> editPadPanel
+                ActiveDrawer.CALC -> calcPanel
+            }
+            animateViewIn(targetView)
             post {
                 clampActiveViewIntoBounds()
                 listener.onTouchableBoundsChanged()
@@ -511,6 +655,17 @@ class FloatingKeyboardView(
         editPadBtn = iconBtn(R.drawable.ic_key_edit_pad) { toggleDrawer(ActiveDrawer.EDITING) }
         calcBtn = iconBtn(R.drawable.ic_key_calc) { toggleDrawer(ActiveDrawer.CALC) }
         emojiBtn = iconBtn(R.drawable.ic_key_emoji) { toggleDrawer(ActiveDrawer.EMOJI) }
+        opacityBtn = iconBtn(R.drawable.ic_key_opacity) {
+            opacityStripVisible = !opacityStripVisible
+            updateToolbarAppearance()
+            updateOpacityStripVisuals()
+            if (opacityStripVisible) animateViewIn(opacityStrip)
+            post {
+                clampActiveViewIntoBounds()
+                listener.onTouchableBoundsChanged()
+            }
+        }
+        voiceBtn = iconBtn(R.drawable.ic_key_mic) { listener.onVoiceToggleRequested() }
         incognitoBtn = iconBtn(R.drawable.ic_key_incognito) { listener.onIncognitoToggled() }
 
         val lp = { LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) }
@@ -518,8 +673,170 @@ class FloatingKeyboardView(
         bar.addView(editPadBtn, lp())
         bar.addView(calcBtn, lp())
         bar.addView(emojiBtn, lp())
+        bar.addView(opacityBtn, lp())
+        bar.addView(voiceBtn, lp())
         bar.addView(incognitoBtn, lp())
         return bar
+    }
+
+    /**
+     * Compact live in-keyboard opacity adjustment strip (40% - 100%) + one-tap presets.
+     */
+    private fun buildOpacityStrip(): LinearLayout {
+        val strip = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            visibility = View.GONE
+        }
+
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        opacitySeekBar = SeekBar(context).apply {
+            max = 60 // 40..100
+            progress = (settings.opacityPercent - 40).coerceIn(0, 60)
+            setPadding(dp(6), 0, dp(6), 0)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (!fromUser || updatingOpacitySeekInternally) return
+                    val percent = (40 + progress).coerceIn(40, 100)
+                    applyLiveOpacity(percent, persist = false)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    val percent = (40 + (seekBar?.progress ?: 54)).coerceIn(40, 100)
+                    applyLiveOpacity(percent, persist = true)
+                }
+            })
+        }
+
+        opacityValueLabel = TextView(context).apply {
+            text = "${settings.opacityPercent}%"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minWidth = dp(34)
+        }
+
+        topRow.addView(opacitySeekBar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        topRow.addView(opacityValueLabel, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        strip.addView(topRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        val presetsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+        val presets = listOf(50, 70, 85, 100)
+        opacityPresetViews.clear()
+        presets.forEachIndexed { idx, value ->
+            val chip = TextView(context).apply {
+                text = "$value%"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setOnClickListener {
+                    performKeyFeedback(it)
+                    applyLiveOpacity(value, persist = true)
+                }
+            }
+            opacityPresetViews.add(value to chip)
+            presetsRow.addView(chip, LinearLayout.LayoutParams(0, dp(22), 1f).apply {
+                if (idx < presets.lastIndex) marginEnd = dp(3)
+            })
+        }
+        strip.addView(presetsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(4)
+        })
+
+        return strip
+    }
+
+    private fun applyLiveOpacity(percent: Int, persist: Boolean) {
+        val clamped = percent.coerceIn(40, 100)
+        settings = settings.copy(opacityPercent = clamped)
+        floatingPanel.alpha = clamped / 100f
+        updateCollapsedHandleAppearance()
+        updateOpacityStripVisuals()
+        if (persist) {
+            listener.onOpacityChanged(clamped)
+        }
+    }
+
+    private fun updateOpacityStripVisuals() {
+        val show = opacityStripVisible && settings.showOpacityBtn
+        opacityStrip.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+
+        val palette = activePalette()
+        opacityStrip.background = roundedRect(palette.headerBg, palette.panelStroke, dp(1), dp(10))
+        opacityValueLabel.text = "${settings.opacityPercent}%"
+        opacityValueLabel.setTextColor(palette.handleColor)
+
+        val tint = ColorStateList.valueOf(palette.handleColor)
+        opacitySeekBar.progressTintList = tint
+        opacitySeekBar.thumbTintList = tint
+        opacitySeekBar.progressBackgroundTintList = ColorStateList.valueOf(palette.panelStroke)
+
+        updatingOpacitySeekInternally = true
+        val targetProgress = (settings.opacityPercent - 40).coerceIn(0, 60)
+        if (opacitySeekBar.progress != targetProgress) {
+            opacitySeekBar.progress = targetProgress
+        }
+        updatingOpacitySeekInternally = false
+
+        opacityPresetViews.forEach { (value, chip) ->
+            val selected = abs(settings.opacityPercent - value) <= 2
+            chip.background = roundedRect(
+                fill = if (selected) palette.keyAccentBg else palette.keySecondaryBg,
+                strokeColor = Color.TRANSPARENT,
+                strokeWidthPx = 0,
+                radiusPx = dp(6)
+            )
+            chip.setTextColor(if (selected) palette.accentText else palette.keyText)
+        }
+    }
+
+    private fun updateToolbarAppearance() {
+        val palette = activePalette()
+        val incognitoAccent = 0xFFF59E0B.toInt()
+        val voiceActiveColor = 0xFFEF4444.toInt()
+
+        clipboardBtn.visibility = if (settings.showClipboardBtn) View.VISIBLE else View.GONE
+        editPadBtn.visibility = if (settings.showEditPadBtn) View.VISIBLE else View.GONE
+        calcBtn.visibility = if (settings.showCalcBtn) View.VISIBLE else View.GONE
+        emojiBtn.visibility = if (settings.emojiEnabled) View.VISIBLE else View.GONE
+        opacityBtn.visibility = if (settings.showOpacityBtn) View.VISIBLE else View.GONE
+        voiceBtn.visibility = if (settings.showVoiceBtn) View.VISIBLE else View.GONE
+        incognitoBtn.visibility = if (settings.showIncognitoBtn) View.VISIBLE else View.GONE
+
+        val anyVisible = settings.showClipboardBtn || settings.showEditPadBtn || settings.showCalcBtn ||
+            settings.emojiEnabled || settings.showOpacityBtn || settings.showVoiceBtn || settings.showIncognitoBtn
+        utilityBar.visibility = if (anyVisible) View.VISIBLE else View.GONE
+
+        clipboardBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CLIPBOARD) palette.handleColor else palette.keySubText)
+        editPadBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EDITING) palette.handleColor else palette.keySubText)
+        calcBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CALC) palette.handleColor else palette.keySubText)
+        emojiBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EMOJI) palette.handleColor else palette.keySubText)
+        opacityBtn.imageTintList = ColorStateList.valueOf(if (opacityStripVisible) palette.handleColor else palette.keySubText)
+        voiceBtn.imageTintList = ColorStateList.valueOf(if (isVoiceListening) voiceActiveColor else palette.keySubText)
+        incognitoBtn.imageTintList = ColorStateList.valueOf(if (isIncognitoVisual) incognitoAccent else palette.keySubText)
+    }
+
+    private fun animateViewIn(view: View) {
+        view.animate().cancel()
+        view.alpha = 0f
+        view.translationY = -dp(4).toFloat()
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(110L)
+            .start()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -602,8 +919,15 @@ class FloatingKeyboardView(
                 val next = settings.nextEnabledLanguage()
                 settings = settings.copy(language = next)
                 symbolsActive = false
+                symbolsPage = 0
                 listener.onLanguageToggled(next)
                 rebuildVisuals()
+            }
+            setOnLongClickListener {
+                performKeyFeedback(it)
+                dismissPopup()
+                listener.onRequestImePicker()
+                true
             }
         }
         langGlobeIcon = ImageView(context).apply {
@@ -626,8 +950,10 @@ class FloatingKeyboardView(
             val next = if (settings.layoutMode == LayoutMode.DIRECT_3COL) LayoutMode.COMPACT_3X4 else LayoutMode.DIRECT_3COL
             settings = settings.copy(layoutMode = next)
             symbolsActive = false
+            symbolsPage = 0
             listener.onLayoutModeToggled(next)
             rebuildVisuals()
+            animateViewIn(keysContainer)
             post {
                 clampActiveViewIntoBounds()
                 listener.onTouchableBoundsChanged()
@@ -639,7 +965,9 @@ class FloatingKeyboardView(
             dismissPopup()
             activeDrawer = ActiveDrawer.KEYS
             symbolsActive = !symbolsActive
+            symbolsPage = 0
             rebuildVisuals()
+            animateViewIn(keysContainer)
             post {
                 clampActiveViewIntoBounds()
                 listener.onTouchableBoundsChanged()
@@ -728,7 +1056,7 @@ class FloatingKeyboardView(
 
     private fun updateCollapsedHandleAppearance() {
         val palette = activePalette()
-        val baseAlpha = (settings.opacityPercent / 100f).coerceIn(0.6f, 1.0f)
+        val baseAlpha = (settings.opacityPercent / 100f).coerceIn(0.4f, 1.0f)
 
         if (settings.edgePeekCollapsed) {
             val isLeft = width > 0 && collapsedPill.x < width / 2f
@@ -739,7 +1067,7 @@ class FloatingKeyboardView(
                 width = dp(20)
                 height = dp(60)
             }
-            collapsedPill.alpha = (baseAlpha * 0.65f).coerceIn(0.45f, 0.78f)
+            collapsedPill.alpha = (baseAlpha * 0.65f).coerceIn(0.35f, 0.78f)
             val rad = dp(12).toFloat()
             val radii = if (isLeft) {
                 floatArrayOf(0f, 0f, rad, rad, rad, rad, 0f, 0f)
@@ -771,12 +1099,18 @@ class FloatingKeyboardView(
         if (isCollapsed == collapsed) return
         dismissPopup()
         isCollapsed = collapsed
+        val targetAlpha = (settings.opacityPercent / 100f).coerceIn(0.4f, 1.0f)
         if (collapsed) {
             collapsedPill.x = floatingPanel.x
             collapsedPill.y = floatingPanel.y
             floatingPanel.visibility = View.GONE
             collapsedPill.visibility = View.VISIBLE
             updateCollapsedHandleAppearance()
+            val pillTargetAlpha = collapsedPill.alpha
+            collapsedPill.alpha = 0f
+            collapsedPill.scaleX = 0.86f
+            collapsedPill.scaleY = 0.86f
+            collapsedPill.animate().alpha(pillTargetAlpha).scaleX(1f).scaleY(1f).setDuration(120L).start()
             post {
                 val margin = if (settings.edgePeekCollapsed) 0 else dp(8)
                 val clamped = FloatingPositioner.snapToEdge(
@@ -793,6 +1127,10 @@ class FloatingKeyboardView(
         } else {
             collapsedPill.visibility = View.GONE
             floatingPanel.visibility = View.VISIBLE
+            floatingPanel.alpha = 0f
+            floatingPanel.scaleX = 0.94f
+            floatingPanel.scaleY = 0.94f
+            floatingPanel.animate().alpha(targetAlpha).scaleX(1f).scaleY(1f).setDuration(130L).start()
             post {
                 clampActiveViewIntoBounds()
                 listener.onTouchableBoundsChanged()
@@ -844,28 +1182,40 @@ class FloatingKeyboardView(
     private fun rebuildVisuals() {
         val palette = activePalette()
         val incognitoAccent = 0xFFF59E0B.toInt()
+        val strokeColor = if (isIncognitoVisual) incognitoAccent else palette.panelStroke
+        val strokeWidthPx = dp(if (isIncognitoVisual) 2 else 1)
 
-        floatingPanel.background = roundedRect(
-            fill = palette.panelBg,
-            strokeColor = if (isIncognitoVisual) incognitoAccent else palette.panelStroke,
-            strokeWidthPx = dp(if (isIncognitoVisual) 2 else 1),
-            radiusPx = dp(18)
-        )
+        val bgBmp = cachedBgBitmap
+        if (bgBmp != null) {
+            floatingPanel.background = roundedRect(Color.BLACK, Color.TRANSPARENT, 0, dp(18))
+            bgImageView.setImageBitmap(bgBmp)
+            bgImageView.visibility = View.VISIBLE
+            val dimAlpha = ((settings.backgroundDimPercent.coerceIn(15, 85) / 100f) * 255f).toInt().coerceIn(30, 225)
+            bgDimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, dimAlpha))
+            bgDimView.visibility = View.VISIBLE
+            panelBorderOverlay.background = roundedRect(Color.TRANSPARENT, strokeColor, strokeWidthPx, dp(18))
+            panelBorderOverlay.visibility = View.VISIBLE
+        } else {
+            bgImageView.visibility = View.GONE
+            bgDimView.visibility = View.GONE
+            panelBorderOverlay.visibility = View.GONE
+            floatingPanel.background = roundedRect(
+                fill = palette.panelBg,
+                strokeColor = strokeColor,
+                strokeWidthPx = strokeWidthPx,
+                radiusPx = dp(18)
+            )
+        }
 
-        headerBar.background = roundedRect(palette.headerBg, Color.TRANSPARENT, 0, dp(12))
+        val headerFill = if (bgBmp != null) ColorUtils.setAlphaComponent(palette.headerBg, 185) else palette.headerBg
+        headerBar.background = roundedRect(headerFill, Color.TRANSPARENT, 0, dp(12))
         collapseBtn.setTextColor(palette.keySubText)
         closeBtn.setTextColor(palette.keySubText)
         gripIndicator.background = roundedRect(if (isIncognitoVisual) incognitoAccent else palette.handleColor, Color.TRANSPARENT, 0, dp(4))
         resizeIcon.imageTintList = ColorStateList.valueOf(palette.keySubText)
 
-        // Utility buttons tinting
-        clipboardBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CLIPBOARD) palette.handleColor else palette.keySubText)
-        editPadBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EDITING) palette.handleColor else palette.keySubText)
-        calcBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.CALC) palette.handleColor else palette.keySubText)
-        emojiBtn.visibility = if (settings.emojiEnabled) View.VISIBLE else View.GONE
-        emojiBtn.imageTintList = ColorStateList.valueOf(if (activeDrawer == ActiveDrawer.EMOJI) palette.handleColor else palette.keySubText)
-        incognitoBtn.imageTintList = ColorStateList.valueOf(if (isIncognitoVisual) incognitoAccent else palette.keySubText)
-
+        updateToolbarAppearance()
+        updateOpacityStripVisuals()
         updateCollapsedHandleAppearance()
 
         val chipRadius = when (settings.keyShape) {
@@ -879,11 +1229,13 @@ class FloatingKeyboardView(
         langBadgeText.setTextColor(palette.keySubText)
 
         modeChip.text = if (settings.layoutMode == LayoutMode.DIRECT_3COL) "3×N" else "3×4"
+        modeChip.typeface = resolveKeyTypeface(true)
         symChip.text = if (symbolsActive) {
             if (settings.language.isRtlScript) "أبج" else "ABC"
         } else {
             "123"
         }
+        symChip.typeface = resolveKeyTypeface(true)
 
         styleModeChip(modeChip, palette, highlighted = settings.layoutMode == LayoutMode.COMPACT_3X4 && activeDrawer == ActiveDrawer.KEYS, radius = chipRadius)
         styleModeChip(symChip, palette, highlighted = symbolsActive && activeDrawer == ActiveDrawer.KEYS, radius = chipRadius)
@@ -1320,7 +1672,8 @@ class FloatingKeyboardView(
             symbolsActive = symbolsActive,
             shiftState = shiftState,
             arabicOrder = settings.arabicOrder,
-            customKeys = settings.customKeys
+            customKeys = settings.customKeys,
+            symbolsPage = symbolsPage
         )
 
         val isCompact = settings.layoutMode == LayoutMode.COMPACT_3X4 && !symbolsActive
@@ -1429,7 +1782,7 @@ class FloatingKeyboardView(
                     text = keySpec.label
                     setTextColor(textColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, mainTextSizeSp)
-                    setTypeface(typeface, if (useBold) Typeface.BOLD else Typeface.NORMAL)
+                    typeface = resolveKeyTypeface(useBold)
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                 }
@@ -1442,6 +1795,7 @@ class FloatingKeyboardView(
                 text = keySpec.subLabel
                 setTextColor(palette.keySubText)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                typeface = resolveKeyTypeface(false)
                 includeFontPadding = false
                 setPadding(dp(3), dp(1), dp(3), 0)
             }
@@ -1678,6 +2032,7 @@ class FloatingKeyboardView(
                     text = ch
                     setTextColor(palette.keyText)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    typeface = resolveKeyTypeface(settings.boldKeys)
                     gravity = Gravity.CENTER
                     background = keyStateDrawable(KeyStyle.NORMAL, palette)
                     setOnClickListener { v ->
@@ -1718,6 +2073,11 @@ class FloatingKeyboardView(
         )
         popupOverlay.x = pt.x
         popupOverlay.y = pt.y
+        popupOverlay.animate().cancel()
+        popupOverlay.alpha = 0f
+        popupOverlay.scaleX = 0.9f
+        popupOverlay.scaleY = 0.9f
+        popupOverlay.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(90L).start()
         post { listener.onTouchableBoundsChanged() }
     }
 
@@ -1756,10 +2116,15 @@ class FloatingKeyboardView(
     }
 
     private fun keyStateDrawable(style: KeyStyle, palette: KeyboardThemePalette): StateListDrawable {
-        val normalColor = when (style) {
+        val baseNormalColor = when (style) {
             KeyStyle.NORMAL -> palette.keyNormalBg
             KeyStyle.SECONDARY -> palette.keySecondaryBg
             KeyStyle.ACCENT -> palette.keyAccentBg
+        }
+        val normalColor = if (hasCustomPhotoBackground() && style != KeyStyle.ACCENT) {
+            ColorUtils.setAlphaComponent(baseNormalColor, 195)
+        } else {
+            baseNormalColor
         }
         val pressedColor = if (style == KeyStyle.ACCENT) palette.handleColor else palette.keyNormalPressed
         val radius = when (settings.keyShape) {

@@ -21,20 +21,26 @@ class KeyboardLayoutsTest {
             for (mode in LayoutMode.entries) {
                 for (order in ArabicOrder.entries) {
                     for (symbols in listOf(false, true)) {
-                        for (shift in ShiftState.entries) {
-                            val rows = KeyboardLayouts.buildRows(lang, mode, symbols, shift, order)
-                            assertTrue("Layout must not be empty", rows.isNotEmpty())
-                            rows.forEachIndexed { idx, row ->
-                                assertEquals(
-                                    "Expected 3 columns at row $idx for $lang/$mode/$order/sym=$symbols/shift=$shift",
-                                    KeyboardLayouts.COLUMNS,
-                                    row.size
-                                )
+                        for (symPage in if (symbols) listOf(0, 1) else listOf(0)) {
+                            for (shift in ShiftState.entries) {
+                                val rows = KeyboardLayouts.buildRows(lang, mode, symbols, shift, order, symbolsPage = symPage)
+                                assertTrue("Layout must not be empty", rows.isNotEmpty())
+                                rows.forEachIndexed { idx, row ->
+                                    assertEquals(
+                                        "Expected 3 columns at row $idx for $lang/$mode/$order/sym=$symbols/page=$symPage/shift=$shift",
+                                        KeyboardLayouts.COLUMNS,
+                                        row.size
+                                    )
+                                }
+                                if (symbols) {
+                                    val hasPageToggle = rows.flatten().any { it.action == KeyAction.TOGGLE_SYMBOLS_PAGE }
+                                    assertTrue("Symbols page $symPage must contain TOGGLE_SYMBOLS_PAGE key", hasPageToggle)
+                                }
+                                val actionRow = rows.last()
+                                assertEquals(KeyAction.BACKSPACE, actionRow[0].action)
+                                assertEquals(KeyAction.SPACE, actionRow[1].action)
+                                assertEquals(KeyAction.ENTER, actionRow[2].action)
                             }
-                            val actionRow = rows.last()
-                            assertEquals(KeyAction.BACKSPACE, actionRow[0].action)
-                            assertEquals(KeyAction.SPACE, actionRow[1].action)
-                            assertEquals(KeyAction.ENTER, actionRow[2].action)
                         }
                     }
                 }

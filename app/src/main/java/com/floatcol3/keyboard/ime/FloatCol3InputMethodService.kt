@@ -1,25 +1,36 @@
 package com.floatcol3.keyboard.ime
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Bundle
 import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import androidx.core.content.ContextCompat
 import com.floatcol3.keyboard.data.KeyboardPreferences
 import com.floatcol3.keyboard.engine.ClipboardStore
 import com.floatcol3.keyboard.engine.MultiTapEngine
+import com.floatcol3.keyboard.engine.SmartTypingHelper
 import com.floatcol3.keyboard.engine.TextShortcutEngine
+import com.floatcol3.keyboard.engine.TypingSpeedTracker
 import com.floatcol3.keyboard.engine.WordSuggestionEngine
 import com.floatcol3.keyboard.model.EnterIconType
 import com.floatcol3.keyboard.model.KeyAction
@@ -28,14 +39,14 @@ import com.floatcol3.keyboard.model.KeyboardLanguage
 import com.floatcol3.keyboard.model.LayoutMode
 import com.floatcol3.keyboard.model.ShiftState
 import com.floatcol3.keyboard.ui.FloatingKeyboardView
+import com.floatcol3.keyboard.ui.MainActivity
 import kotlin.math.abs
 
 /**
- * Android InputMethodService implementing FloatCol3 Keyboard v1.4.0:
- * - Automatic password field protection + toggleable Incognito mode
- * - Auto Day/Night theme & independent Portrait/Landscape floating position memory
- * - Flick-up instant secondary characters + Text Shortcuts expansion
- * - 3-Column Editing Pad, Mini Calculator, Clipboard Manager, and optional Emoji & Suggestions
+ * Android InputMethodService implementing 3Cols Floating Keyboard v1.5.0:
+ * - Live in-keyboard opacity adjustment, customizable toolbar, custom photo background
+ * - Voice typing via Android SpeechRecognizer, Auto-Caps, Double-Space Period
+ * - Long-press Globe quick system IME picker, Symbols Page 2 (#+=), local typing stats
  */
 class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.Listener {
 
@@ -45,9 +56,15 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     private var clipboardManager: ClipboardManager? = null
 
     private val multiTapEngine = MultiTapEngine(timeoutMs = 750L)
+    private val speedTracker = TypingSpeedTracker()
+
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isVoiceListening: Boolean = false
+
     private var typedInSymbolsMode: Boolean = false
     private var isPasswordInput: Boolean = false
     private var isIncognitoMode: Boolean = false
+    private var lastSpaceMs: Long = 0L
 
     private var rootOverlay: FrameLayout? = null
     private var floatingView: FloatingKeyboardView? = null
@@ -77,6 +94,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     }
 
     override fun onDestroy() {
+        stopVoiceListening()
         preferences.unregisterListener(prefListener)
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipListener) }
         preferences.saveLearnedWords(suggestionEngine.exportLearnedWords())
@@ -122,11 +140,10 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         configureTransparentFullWindow()
         multiTapEngine.reset()
         typedInSymbolsMode = false
+        lastSpaceMs = 0L
         isPasswordInput = detectPasswordField(info)
 
-        if (!isIncognitoMode && !isPasswordInput) {
-            captureSystemClipboard()
-        }
+        if (!isIncognitoMode && !isPasswordInput) captureSystemClipboard()
 
         val view = floatingView ?: return
         view.applySettings(preferences.load())
@@ -139,6 +156,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         val wantsNumbers = inputClass == EditorInfo.TYPE_CLASS_NUMBER ||
             inputClass == EditorInfo.TYPE_CLASS_PHONE
         view.setSymbolsActive(wantsNumbers)
+        applyAutoCapsIfNeeded()
         refreshSuggestions()
         requestInsetsRefresh()
     }
@@ -152,11 +170,13 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        applyAutoCapsIfNeeded()
         refreshSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        stopVoiceListening()
         multiTapEngine.reset()
         floatingView?.dismissPopup()
         if (!isIncognitoMode) {
@@ -188,7 +208,9 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         when (key.action) {
             KeyAction.CHARACTER -> {
                 multiTapEngine.reset()
+                lastSpaceMs = 0L
                 ic.commitText(key.output, 1)
+                recordStatKey()
                 if (view.isSymbolsActive()) typedInSymbolsMode = true
                 if (view.currentShiftState() == ShiftState.ONCE) {
                     view.setShiftState(ShiftState.OFF)
@@ -197,16 +219,11 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
             }
 
             KeyAction.MULTI_TAP -> {
-                val result = multiTapEngine.onTap(
-                    keyId = key.id,
-                    cycleChars = key.cycleChars,
-                    nowMs = SystemClock.uptimeMillis()
-                ) ?: return
-
-                if (result.replacePreviousChar) {
-                    ic.deleteSurroundingText(1, 0)
-                }
+                lastSpaceMs = 0L
+                val result = multiTapEngine.onTap(key.id, key.cycleChars, SystemClock.uptimeMillis()) ?: return
+                if (result.replacePreviousChar) ic.deleteSurroundingText(1, 0)
                 ic.commitText(result.textToCommit, 1)
+                if (!result.replacePreviousChar) recordStatKey()
                 if (view.currentShiftState() == ShiftState.ONCE && !result.replacePreviousChar) {
                     view.setShiftState(ShiftState.OFF)
                 }
@@ -215,7 +232,22 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
             KeyAction.SPACE -> {
                 multiTapEngine.reset()
+                val nowMs = SystemClock.uptimeMillis()
                 val settings = view.currentSettings()
+                val before = ic.getTextBeforeCursor(40, 0)
+
+                // Double-Space Period check
+                if (settings.doubleSpacePeriod &&
+                    SmartTypingHelper.shouldConvertDoubleSpaceToPeriod(before, lastSpaceMs, nowMs)
+                ) {
+                    ic.deleteSurroundingText(1, 0)
+                    ic.commitText(". ", 1)
+                    lastSpaceMs = 0L
+                    applyAutoCapsIfNeeded()
+                    refreshSuggestions()
+                    return
+                }
+
                 val expanded = if (!isPasswordInput && settings.autoExpandShortcuts) {
                     tryExpandShortcutBeforeCursor(settings.textShortcuts)
                 } else {
@@ -225,15 +257,19 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
                     learnCurrentWordIfAllowed()
                 }
                 ic.commitText(" ", 1)
+                lastSpaceMs = nowMs
+
                 if (settings.autoReturnFromSymbols && view.isSymbolsActive() && typedInSymbolsMode) {
                     typedInSymbolsMode = false
                     view.setSymbolsActive(false)
                 }
+                applyAutoCapsIfNeeded()
                 refreshSuggestions()
             }
 
             KeyAction.BACKSPACE -> {
                 multiTapEngine.reset()
+                lastSpaceMs = 0L
                 val selected = ic.getSelectedText(0)
                 if (!TextUtils.isEmpty(selected)) {
                     ic.commitText("", 1)
@@ -241,20 +277,19 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
                     val before = ic.getTextBeforeCursor(2, 0)
                     val deleteCount = if (before != null && before.length == 2 &&
                         Character.isSurrogatePair(before[0], before[1])
-                    ) {
-                        2
-                    } else {
-                        1
-                    }
+                    ) 2 else 1
                     ic.deleteSurroundingText(deleteCount, 0)
                 }
+                applyAutoCapsIfNeeded()
                 refreshSuggestions()
             }
 
             KeyAction.ENTER -> {
                 multiTapEngine.reset()
+                lastSpaceMs = 0L
                 learnCurrentWordIfAllowed()
                 handleEnterKey()
+                applyAutoCapsIfNeeded()
                 refreshSuggestions()
             }
 
@@ -275,11 +310,18 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
                 requestInsetsRefresh()
             }
 
+            KeyAction.TOGGLE_SYMBOLS_PAGE -> {
+                multiTapEngine.reset()
+                view.toggleSymbolsPage()
+                requestInsetsRefresh()
+            }
+
             KeyAction.TOGGLE_LANGUAGE -> {
                 multiTapEngine.reset()
                 val next = view.currentSettings().nextEnabledLanguage()
                 preferences.saveLanguage(next)
                 view.applySettings(preferences.load())
+                applyAutoCapsIfNeeded()
                 refreshSuggestions()
             }
         }
@@ -288,7 +330,9 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     override fun onVariantSelected(text: String) {
         val ic = currentInputConnection ?: return
         multiTapEngine.reset()
+        lastSpaceMs = 0L
         ic.commitText(text, 1)
+        recordStatKey()
         if (floatingView?.isSymbolsActive() == true) typedInSymbolsMode = true
         if (floatingView?.currentShiftState() == ShiftState.ONCE) {
             floatingView?.setShiftState(ShiftState.OFF)
@@ -300,7 +344,14 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         multiTapEngine.reset()
         typedInSymbolsMode = false
         preferences.saveLanguage(newLanguage)
+        applyAutoCapsIfNeeded()
         refreshSuggestions()
+    }
+
+    override fun onRequestImePicker() {
+        multiTapEngine.reset()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showInputMethodPicker()
     }
 
     override fun onLayoutModeToggled(newMode: LayoutMode) {
@@ -308,6 +359,99 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         typedInSymbolsMode = false
         preferences.saveLayoutMode(newMode)
         requestInsetsRefresh()
+    }
+
+    override fun onOpacityChanged(opacityPercent: Int) {
+        preferences.saveOpacityPercent(opacityPercent)
+    }
+
+    override fun onVoiceToggleRequested() {
+        if (isVoiceListening) {
+            stopVoiceListening()
+            return
+        }
+        val hasPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!hasPerm) {
+            // Open MainActivity to request RECORD_AUDIO permission cleanly
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(MainActivity.EXTRA_REQUEST_MIC, true)
+            }
+            startActivity(intent)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            onRequestImePicker()
+            return
+        }
+        startVoiceListening()
+    }
+
+    private fun startVoiceListening() {
+        stopVoiceListening()
+        val langTag = when (floatingView?.currentLanguage() ?: KeyboardLanguage.ARABIC) {
+            KeyboardLanguage.ARABIC -> "ar-IQ"
+            KeyboardLanguage.ENGLISH -> "en-US"
+            KeyboardLanguage.KURDISH -> "ckb-IQ"
+            KeyboardLanguage.PERSIAN -> "fa-IR"
+            KeyboardLanguage.TURKISH -> "tr-TR"
+            KeyboardLanguage.FRENCH -> "fr-FR"
+        }
+        runCatching {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    isVoiceListening = true
+                    floatingView?.setVoiceListening(true)
+                }
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() {
+                    isVoiceListening = false
+                    floatingView?.setVoiceListening(false)
+                }
+                override fun onError(error: Int) {
+                    stopVoiceListening()
+                }
+                override fun onResults(results: Bundle?) {
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    if (text.isNotEmpty()) {
+                        currentInputConnection?.commitText("$text ", 1)
+                        if (!isIncognitoMode && !isPasswordInput) {
+                            val words = text.split(Regex("\\s+")).count { it.isNotBlank() }.toLong()
+                            preferences.incrementStats(wordsDelta = words)
+                        }
+                        refreshSuggestions()
+                    }
+                    stopVoiceListening()
+                }
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            speechRecognizer = recognizer
+            isVoiceListening = true
+            floatingView?.setVoiceListening(true)
+            recognizer.startListening(intent)
+        }.onFailure {
+            stopVoiceListening()
+        }
+    }
+
+    private fun stopVoiceListening() {
+        isVoiceListening = false
+        floatingView?.setVoiceListening(false)
+        runCatching {
+            speechRecognizer?.stopListening()
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        }
+        speechRecognizer = null
     }
 
     override fun onIncognitoToggled() {
@@ -319,18 +463,19 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     override fun onSuggestionClicked(word: String) {
         val ic = currentInputConnection ?: return
         multiTapEngine.reset()
+        lastSpaceMs = 0L
         val before = ic.getTextBeforeCursor(40, 0)
-        // Delete either a matching shortcut token or current word prefix
         val token = TextShortcutEngine.extractToken(before)
         val currentWord = suggestionEngine.extractCurrentWord(before)
         val deleteLen = if (token.length > currentWord.length) token.length else currentWord.length
-        if (deleteLen > 0) {
-            ic.deleteSurroundingText(deleteLen, 0)
-        }
+        if (deleteLen > 0) ic.deleteSurroundingText(deleteLen, 0)
         ic.commitText("$word ", 1)
-        if (!isIncognitoMode && !isPasswordInput && !word.contains(" ")) {
-            suggestionEngine.learnWord(word)
+        if (!isIncognitoMode && !isPasswordInput) {
+            if (!word.contains(" ")) suggestionEngine.learnWord(word)
+            val wpm = speedTracker.recordWord(SystemClock.uptimeMillis())
+            preferences.incrementStats(wordsDelta = 1L, currentWpm = wpm)
         }
+        applyAutoCapsIfNeeded()
         refreshSuggestions()
     }
 
@@ -347,6 +492,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     override fun onDeleteWord() {
         val ic = currentInputConnection ?: return
         multiTapEngine.reset()
+        lastSpaceMs = 0L
         val selected = ic.getSelectedText(0)
         if (!TextUtils.isEmpty(selected)) {
             ic.commitText("", 1)
@@ -359,9 +505,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         while (idx >= 0 && before[idx].isWhitespace()) idx--
         while (idx >= 0 && !before[idx].isWhitespace()) idx--
         val deleteLen = before.length - 1 - idx
-        if (deleteLen > 0) {
-            ic.deleteSurroundingText(deleteLen, 0)
-        }
+        if (deleteLen > 0) ic.deleteSurroundingText(deleteLen, 0)
         refreshSuggestions()
     }
 
@@ -441,12 +585,24 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     }
 
     override fun onRequestHide() {
+        stopVoiceListening()
         multiTapEngine.reset()
         requestHideSelf(0)
     }
 
     override fun onTouchableBoundsChanged() {
         requestInsetsRefresh()
+    }
+
+    private fun applyAutoCapsIfNeeded() {
+        val view = floatingView ?: return
+        val settings = view.currentSettings()
+        if (!settings.autoCaps || isPasswordInput || view.isSymbolsActive()) return
+        if (view.currentShiftState() == ShiftState.CAPS_LOCK) return
+
+        val before = currentInputConnection?.getTextBeforeCursor(20, 0)
+        val shouldCap = SmartTypingHelper.shouldAutoCapitalize(before, view.currentLanguage())
+        view.setShiftState(if (shouldCap) ShiftState.ONCE else ShiftState.OFF)
     }
 
     private fun sendDirectionalKey(keyCode: Int, withShift: Boolean) {
@@ -463,13 +619,21 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         val match = TextShortcutEngine.findExactMatch(before, shortcuts) ?: return false
         ic.deleteSurroundingText(match.trigger.length, 0)
         ic.commitText(match.expansion, 1)
+        if (!isIncognitoMode && !isPasswordInput) {
+            preferences.incrementStats(wordsDelta = 1L, shortcutsDelta = 1L)
+        }
         return true
+    }
+
+    private fun recordStatKey() {
+        if (!isIncognitoMode && !isPasswordInput) {
+            preferences.incrementStats(keysDelta = 1L)
+        }
     }
 
     private fun refreshSuggestions() {
         val view = floatingView ?: return
         val settings = view.currentSettings()
-        // Automatically disable suggestions in password fields or when user disables suggestions
         if (!settings.suggestionsEnabled || isPasswordInput) {
             view.setSuggestions(emptyList())
             return
@@ -478,13 +642,11 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         val shortcutMatches = TextShortcutEngine.findPrefixSuggestions(before, settings.textShortcuts, limit = 1)
         val prefix = suggestionEngine.extractCurrentWord(before)
         val wordSuggestions = if (isIncognitoMode) {
-            // In Incognito mode, only suggest from built-in dictionary without personal history
             WordSuggestionEngine().suggest(prefix, view.currentLanguage(), limit = 3)
         } else {
             suggestionEngine.suggest(prefix, view.currentLanguage(), limit = 3)
         }
-        val combined = (shortcutMatches + wordSuggestions).distinct().take(3)
-        view.setSuggestions(combined)
+        view.setSuggestions((shortcutMatches + wordSuggestions).distinct().take(3))
     }
 
     private fun learnCurrentWordIfAllowed() {
@@ -493,6 +655,8 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         val word = suggestionEngine.extractCurrentWord(before)
         if (word.length >= 2) {
             suggestionEngine.learnWord(word)
+            val wpm = speedTracker.recordWord(SystemClock.uptimeMillis())
+            preferences.incrementStats(wordsDelta = 1L, currentWpm = wpm)
         }
     }
 

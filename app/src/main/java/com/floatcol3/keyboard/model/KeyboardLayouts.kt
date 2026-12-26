@@ -15,10 +15,11 @@ object KeyboardLayouts {
         symbolsActive: Boolean,
         shiftState: ShiftState,
         arabicOrder: ArabicOrder = ArabicOrder.ALPHABETICAL,
-        customKeys: Map<String, CustomKeyOverride> = emptyMap()
+        customKeys: Map<String, CustomKeyOverride> = emptyMap(),
+        symbolsPage: Int = 0
     ): List<List<KeySpec>> {
         val bodyRows = when {
-            symbolsActive -> buildSymbolsRows(language)
+            symbolsActive -> if (symbolsPage == 1) buildSymbolsPage2Rows(language) else buildSymbolsRows(language)
             mode == LayoutMode.DIRECT_3COL -> when (language) {
                 KeyboardLanguage.ARABIC ->
                     if (arabicOrder == ArabicOrder.FREQUENCY) buildArabicFrequencyRows() else buildArabicDirectRows()
@@ -351,11 +352,46 @@ object KeyboardLayouts {
                 key("sym_lp", "(", variants = listOf("[", "{", "<")),
                 key("sym_rp", ")", variants = listOf("]", "}", ">")),
                 KeySpec(
-                    id = "sym_back",
-                    label = if (language.isRtlScript) "أبج" else "ABC",
-                    action = KeyAction.TOGGLE_SYMBOLS,
+                    id = "sym_more",
+                    label = "#+=",
+                    action = KeyAction.TOGGLE_SYMBOLS_PAGE,
                     style = KeyStyle.SECONDARY
                 )
+            )
+        )
+    }
+
+    /**
+     * Symbols Page 2 (#+=) — strictly 3 columns x 7 rows:
+     * Currencies, math symbols, arrows, quotes, and Arabic diacritics/ornaments for RTL scripts.
+     */
+    private fun buildSymbolsPage2Rows(language: KeyboardLanguage): List<List<KeySpec>> {
+        if (language.isRtlScript) {
+            return listOf(
+                row(key("sym2_fatha", "َ", variants = listOf("ً")), key("sym2_damma", "ُ", variants = listOf("ٌ")), key("sym2_kasra", "ِ", variants = listOf("ٍ"))),
+                row(key("sym2_shadda", "ّ"), key("sym2_sukun", "ْ"), key("sym2_tanwin", "ً", variants = listOf("ٌ", "ٍ", "ٰ"))),
+                row(key("sym2_q1", "«", variants = listOf("﴿", "\"")), key("sym2_q2", "»", variants = listOf("﴾", "'")), key("sym2_pct", "%", variants = listOf("‰"))),
+                row(key("sym2_usd", "$", variants = listOf("¥", "﷼")), key("sym2_eur", "€", variants = listOf("£")), key("sym2_eq", "=", variants = listOf("≠", "≈"))),
+                row(key("sym2_plus", "+", variants = listOf("±")), key("sym2_mul", "×", variants = listOf("*")), key("sym2_div", "÷", variants = listOf("√", "∞"))),
+                row(key("sym2_arr_l", "←", variants = listOf("↑")), key("sym2_arr_r", "→", variants = listOf("↓")), key("sym2_and", "&", variants = listOf("~", "^"))),
+                row(
+                    key("sym2_lb", "[", variants = listOf("{", "<")),
+                    key("sym2_rb", "]", variants = listOf("}", ">")),
+                    KeySpec(id = "sym2_back", label = "123", action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
+                )
+            )
+        }
+        return listOf(
+            row(key("sym2_usd", "$", variants = listOf("¢")), key("sym2_eur", "€"), key("sym2_gbp", "£", variants = listOf("¥"))),
+            row(key("sym2_plus", "+", variants = listOf("±")), key("sym2_eq", "=", variants = listOf("≠", "≈")), key("sym2_pct", "%", variants = listOf("‰"))),
+            row(key("sym2_mul", "×", variants = listOf("*")), key("sym2_div", "÷"), key("sym2_sqrt", "√", variants = listOf("∞", "π"))),
+            row(key("sym2_lb", "[", variants = listOf("{")), key("sym2_rb", "]", variants = listOf("}")), key("sym2_amp", "&", variants = listOf("|", "~"))),
+            row(key("sym2_lt", "<", variants = listOf("≤", "«")), key("sym2_gt", ">", variants = listOf("≥", "»")), key("sym2_caret", "^", variants = listOf("°", "`"))),
+            row(key("sym2_arr_l", "←", variants = listOf("↑")), key("sym2_arr_r", "→", variants = listOf("↓")), key("sym2_quote", "\"", variants = listOf("'", "«", "»"))),
+            row(
+                key("sym2_colon", ":", variants = listOf(";")),
+                key("sym2_under", "_", variants = listOf("—", "•")),
+                KeySpec(id = "sym2_back", label = "123", action = KeyAction.TOGGLE_SYMBOLS_PAGE, style = KeyStyle.SECONDARY)
             )
         )
     }

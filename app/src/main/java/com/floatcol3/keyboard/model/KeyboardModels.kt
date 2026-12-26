@@ -53,6 +53,31 @@ enum class ShiftState {
     CAPS_LOCK
 }
 
+enum class KeyFontStyle(val key: String) {
+    DEFAULT("default"),
+    MONOSPACE("monospace"),
+    SERIF("serif"),
+    SANS_CONDENSED("condensed");
+
+    companion object {
+        fun fromKey(key: String?): KeyFontStyle =
+            entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
+enum class QuickProfile {
+    CHAT,
+    GAMING,
+    WORK
+}
+
+data class TypingStats(
+    val totalWords: Long = 0L,
+    val totalKeys: Long = 0L,
+    val shortcutsExpanded: Long = 0L,
+    val peakWpm: Int = 0
+)
+
 enum class KeyAction {
     CHARACTER,
     MULTI_TAP,
@@ -61,6 +86,7 @@ enum class KeyAction {
     SPACE,
     ENTER,
     TOGGLE_SYMBOLS,
+    TOGGLE_SYMBOLS_PAGE,
     TOGGLE_LANGUAGE
 }
 
@@ -457,6 +483,7 @@ data class KeyboardSettings(
     val dayTheme: KeyboardTheme = KeyboardTheme.PAPER,
     val nightTheme: KeyboardTheme = KeyboardTheme.SLATE,
     val keyShape: KeyShape = KeyShape.ROUNDED,
+    val keyFontStyle: KeyFontStyle = KeyFontStyle.DEFAULT,
     val keyHeightDp: Int = 34,
     val keyTextSizeSp: Int = 16,
     val boldKeys: Boolean = false,
@@ -465,6 +492,8 @@ data class KeyboardSettings(
     val longPressDelayMs: Int = 350,
     val flickUpEnabled: Boolean = true,
     val edgePeekCollapsed: Boolean = false,
+    val doubleSpacePeriod: Boolean = true,
+    val autoCaps: Boolean = true,
     val hapticEnabled: Boolean = true,
     val hapticStrength: Int = 50,
     val soundEnabled: Boolean = false,
@@ -473,6 +502,14 @@ data class KeyboardSettings(
     val suggestionsEnabled: Boolean = true,
     val autoReturnFromSymbols: Boolean = true,
     val autoExpandShortcuts: Boolean = true,
+    val showClipboardBtn: Boolean = true,
+    val showEditPadBtn: Boolean = true,
+    val showCalcBtn: Boolean = true,
+    val showOpacityBtn: Boolean = true,
+    val showVoiceBtn: Boolean = true,
+    val showIncognitoBtn: Boolean = true,
+    val backgroundImagePath: String = "",
+    val backgroundDimPercent: Int = 45,
     val customPanelColor: Int = 0xFFF8FAFC.toInt(),
     val customKeyColor: Int = 0xFFFFFFFF.toInt(),
     val customAccentColor: Int = 0xFF0284C7.toInt(),

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FloatCol3 Keyboard</string>
-    <string name="ime_name">FloatCol3 (3-Column Floating)</string>
-    <string name="subtype_arabic">Arabic — 3-Column Floating</string>
-    <string name="subtype_english">English — 3-Column Floating</string>
+    <string name="app_name">3Cols Floating Keyboard</string>
+    <string name="ime_name">3Cols Floating Keyboard</string>
+    <string name="subtype_arabic">Arabic — 3Cols Floating</string>
+    <string name="subtype_english">English — 3Cols Floating</string>
 
-    <string name="setup_title">FloatCol3 Keyboard</string>
-    <string name="setup_subtitle">Vertical 3-column floating keyboard for one-handed Arabic &amp; English typing</string>
+    <string name="setup_title">3Cols Floating Keyboard</string>
+    <string name="setup_subtitle">Vertical 3-column floating keyboard for one-handed typing over any app</string>
     <string name="step_enable_title">1. Enable Keyboard</string>
-    <string name="step_enable_desc">Turn on FloatCol3 Keyboard in Android language &amp; input settings</string>
+    <string name="step_enable_desc">Turn on 3Cols Floating Keyboard in Android language &amp; input settings</string>
     <string name="step_enable_btn">Open Keyboard Settings</string>
     <string name="step_select_title">2. Select Active Keyboard</string>
-    <string name="step_select_desc">Switch your input method to FloatCol3 Keyboard</string>
+    <string name="step_select_desc">Switch your input method to 3Cols Floating Keyboard</string>
     <string name="step_select_btn">Choose Input Method</string>
     <string name="status_enabled">Enabled</string>
     <string name="status_not_enabled">Not enabled yet</string>

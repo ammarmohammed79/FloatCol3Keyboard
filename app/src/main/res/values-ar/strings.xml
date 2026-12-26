@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">كيبورد العمود العائم</string>
-    <string name="ime_name">كيبورد العمود العائم (3 أعمدة)</string>
-    <string name="subtype_arabic">العربية — 3 أعمدة عائم</string>
-    <string name="subtype_english">English — 3 أعمدة عائم</string>
+    <string name="app_name">3Cols Floating Keyboard</string>
+    <string name="ime_name">3Cols Floating Keyboard</string>
+    <string name="subtype_arabic">العربية — 3Cols Floating</string>
+    <string name="subtype_english">English — 3Cols Floating</string>
 
-    <string name="setup_title">كيبورد العمود العائم (3×N)</string>
-    <string name="setup_subtitle">لوحة مفاتيح عائمة عمودية بـ 3 أعمدة للكتابة السريعة بيد واحدة بالعربية والإنجليزية</string>
+    <string name="setup_title">3Cols Floating Keyboard</string>
+    <string name="setup_subtitle">لوحة مفاتيح عائمة عمودية بـ 3 أعمدة للكتابة السريعة بيد واحدة فوق أي تطبيق</string>
     <string name="step_enable_title">1. تفعيل لوحة المفاتيح</string>
-    <string name="step_enable_desc">فعّل «كيبورد العمود العائم» من إعدادات لوحة المفاتيح في أندرويد</string>
+    <string name="step_enable_desc">فعّل «3Cols Floating Keyboard» من إعدادات لوحة المفاتيح في أندرويد</string>
     <string name="step_enable_btn">فتح إعدادات الكيبورد</string>
     <string name="step_select_title">2. اختيار لوحة المفاتيح</string>
-    <string name="step_select_desc">اختر «كيبورد العمود العائم» كلوحة الإدخال النشطة</string>
+    <string name="step_select_desc">اختر «3Cols Floating Keyboard» كلوحة الإدخال النشطة</string>
     <string name="step_select_btn">اختيار الكيبورد</string>
     <string name="status_enabled">مفعّل</string>
     <string name="status_not_enabled">غير مفعّل بعد</string>

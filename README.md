@@ -1,9 +1,13 @@
-# FloatCol3 Keyboard
+<p align="center">
+  <img src="assets/app-icon.svg" alt="3Cols Floating Keyboard Icon" width="96" height="96" />
+</p>
+
+# 3Cols Floating Keyboard
 
 A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodService`) built in Kotlin for fast, comfortable one-handed typing over any app.
 
 ## Direct Download (APK)
-- **[Download FloatCol3Keyboard-v1.4.0.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.4.0.apk)** (Signed Release APK — Android 7.0+ / API 24–35)
+- **[Download 3ColsFloatingKeyboard-v1.4.1.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/3ColsFloatingKeyboard-v1.4.1.apk)** (Signed Release APK — Android 7.0+ / API 24–35)
 - Or browse the [`releases/`](releases/) folder for previous builds.
 
 ## Screenshots
@@ -12,7 +16,7 @@ A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodServ
 | :---: | :---: | :---: | :---: |
 | ![Floating 3-Column Keyboard](screenshots/01-floating-keyboard.jpg) | ![Setup & Themes](screenshots/02-setup-and-themes.jpg) | ![Layout & Sizing Controls](screenshots/03-layout-and-sizing.jpg) | ![Primary & Secondary Key Editor](screenshots/04-key-and-secondary-editor.jpg) |
 
-## Key Features (v1.4.0)
+## Key Features (v1.4.1)
 
 ### 1. Floating Vertical 3-Column Layout & Multi-Language Support
 - **6 Optional Languages**: Arabic (Alphabetical or Frequency-first), English, Kurdish (Sorani), Persian (Farsi), Turkish, and French — enable only the languages you want on the Globe key cycle.
@@ -41,9 +45,9 @@ A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodServ
 - **JSON Backup & Restore**: Export and import all custom keys, secondary characters, shortcuts, languages, and theme settings as JSON.
 
 ## Installation on Android
-1. Download [`FloatCol3Keyboard-v1.4.0.apk`](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/FloatCol3Keyboard-v1.4.0.apk) on your Android device and install it.
-2. Open **FloatCol3 Keyboard**, tap **Open Keyboard Settings**, and enable **FloatCol3 (3-Column Floating)**.
-3. Tap **Choose Input Method**, select **FloatCol3 Keyboard**, and customize your themes, languages, shortcuts, and keys.
+1. Download [`3ColsFloatingKeyboard-v1.4.1.apk`](https://github.com/ammarmohammed79/FloatCol3Keyboard/raw/main/releases/3ColsFloatingKeyboard-v1.4.1.apk) on your Android device and install it.
+2. Open **3Cols Floating Keyboard**, tap **Open Keyboard Settings**, and enable **3Cols Floating Keyboard**.
+3. Tap **Choose Input Method**, select **3Cols Floating Keyboard**, and customize your themes, languages, shortcuts, and keys.
 
 ## Building from Source
 Requirements: JDK 17+, Android SDK 35, Gradle 8.8+.

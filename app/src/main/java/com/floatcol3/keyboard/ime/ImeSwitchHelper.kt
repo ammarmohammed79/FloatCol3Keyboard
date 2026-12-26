@@ -19,6 +19,21 @@ object ImeSwitchHelper {
     fun isOurImeId(imeId: String, packageName: String): Boolean =
         imeId.startsWith("$packageName/")
 
+    fun isSameImeId(first: String, second: String): Boolean {
+        if (first.isBlank() || second.isBlank()) return false
+        if (first == second) return true
+        return normalizeImeId(first) == normalizeImeId(second)
+    }
+
+    fun normalizeImeId(imeId: String): String {
+        val slash = imeId.indexOf('/')
+        if (slash <= 0 || slash >= imeId.lastIndex) return imeId.trim()
+        val pkg = imeId.substring(0, slash).trim()
+        val cls = imeId.substring(slash + 1).trim()
+        val fullCls = if (cls.startsWith(".")) "$pkg$cls" else cls
+        return "$pkg/$fullCls"
+    }
+
     fun isOurImeActive(context: Context): Boolean =
         isOurImeId(currentDefaultImeId(context), context.packageName)
 
@@ -36,6 +51,9 @@ object ImeSwitchHelper {
     fun hasWriteSecureSettings(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    fun hasInstantAutoSwitch(context: Context): Boolean =
+        QuickSwitchAccessibilityService.isEnabledInSettings(context) || hasWriteSecureSettings(context)
+
     fun resolvePreviousImeId(context: Context, savedPreviousId: String): String? {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return null
         val enabledIds = imm.enabledInputMethodList.map { it.id }
@@ -50,23 +68,22 @@ object ImeSwitchHelper {
     fun resolveImeDisplayName(context: Context, imeId: String?): String? {
         if (imeId.isNullOrBlank()) return null
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return null
-        val info = imm.enabledInputMethodList.firstOrNull { it.id == imeId } ?: return null
+        val info = imm.enabledInputMethodList.firstOrNull { isSameImeId(it.id, imeId) } ?: return null
         return runCatching { info.loadLabel(context.packageManager).toString() }.getOrNull()
     }
 
     /**
      * Switches the system default keyboard directly when WRITE_SECURE_SETTINGS is granted.
-     * Returns true if the write succeeded and the new IME is now active.
+     * Resets subtype to default (-1) and compares normalized component IDs so short/full
+     * class names never cause false negatives.
      */
     fun directSwitchToIme(context: Context, targetImeId: String): Boolean {
         if (targetImeId.isBlank() || !hasWriteSecureSettings(context)) return false
         return runCatching {
-            Settings.Secure.putString(
-                context.contentResolver,
-                Settings.Secure.DEFAULT_INPUT_METHOD,
-                targetImeId
-            )
-            currentDefaultImeId(context) == targetImeId
+            val cr = context.contentResolver
+            Settings.Secure.putString(cr, Settings.Secure.DEFAULT_INPUT_METHOD, targetImeId)
+            runCatching { Settings.Secure.putInt(cr, "selected_input_method_subtype", -1) }
+            isSameImeId(currentDefaultImeId(context), targetImeId)
         }.getOrDefault(false)
     }
 
@@ -81,11 +98,13 @@ object ImeSwitchHelper {
     ): String? {
         val otherEnabled = enabledImeIds.filter { !isOurImeId(it, ourPackageName) }
         if (otherEnabled.isEmpty()) return null
-        if (savedPreviousId.isNotBlank() && savedPreviousId in otherEnabled) {
-            return savedPreviousId
+        if (savedPreviousId.isNotBlank()) {
+            val matched = otherEnabled.firstOrNull { isSameImeId(it, savedPreviousId) }
+            if (matched != null) return matched
         }
-        if (currentImeId.isNotBlank() && !isOurImeId(currentImeId, ourPackageName) && currentImeId in otherEnabled) {
-            return currentImeId
+        if (currentImeId.isNotBlank() && !isOurImeId(currentImeId, ourPackageName)) {
+            val matchedCurrent = otherEnabled.firstOrNull { isSameImeId(it, currentImeId) }
+            if (matchedCurrent != null) return matchedCurrent
         }
         return otherEnabled.first()
     }

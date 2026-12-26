@@ -7,7 +7,7 @@
 A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodService`) built in Kotlin for fast, comfortable one-handed typing over any app.
 
 ## Direct Download (APK)
-- **[Download 3ColsFloatingKeyboard-v1.7.0.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/releases/latest/download/3ColsFloatingKeyboard-v1.7.0.apk)** (Signed Release APK — Android 7.0+ / API 24–35)
+- **[Download 3ColsFloatingKeyboard-v1.7.1.apk](https://github.com/ammarmohammed79/FloatCol3Keyboard/releases/latest/download/3ColsFloatingKeyboard-v1.7.1.apk)** (Signed Release APK — Android 7.0+ / API 24–35)
 - Available on **Komi Store** (`ammarmohammed79/FloatCol3Keyboard`) with automatic Release APK assets, SHA-256 verification, and standard **Fastlane** store metadata.
 - Or browse the [`releases/`](releases/) folder for previous builds.
 
@@ -17,10 +17,10 @@ A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodServ
 | :---: | :---: | :---: | :---: |
 | ![Floating 3-Column Keyboard](screenshots/01-floating-keyboard.jpg) | ![Setup & Themes](screenshots/02-setup-and-themes.jpg) | ![Layout & Sizing Controls](screenshots/03-layout-and-sizing.jpg) | ![Primary & Secondary Key Editor](screenshots/04-key-and-secondary-editor.jpg) |
 
-## Key Features (v1.7.0)
+## Key Features (v1.7.1)
 
-### 1. Floating Vertical 3-Column Layout, Quick Settings Tile & One-Handed Ergonomics
-- **Two-Way Quick Settings Tile (`3Cols Keyboard`)**: Switch from any active keyboard to **3Cols Floating Keyboard** directly from Android's Quick Settings shade, and tap again to jump straight back to your previous keyboard (with 1-tap tile installation on Android 13+ and optional zero-dialog instant two-way switching via `WRITE_SECURE_SETTINGS` / ADB / Shizuku).
+### 1. Floating Vertical 3-Column Layout, Automatic Quick Settings Tile & One-Handed Ergonomics
+- **Automatic Two-Way Quick Settings Tile (`3Cols Keyboard`)**: Tap once in Android's Quick Settings shade to automatically switch from any keyboard to **3Cols Floating Keyboard** — and tap again to return straight to your previous keyboard — with **no "Choose input method" popup** and **no PC/ADB/root** needed on Android 11+ (powered by Android's privacy-first `SoftKeyboardController.switchToInputMethod` API, plus automatic Quick Settings shade dismissal on Android 12+).
 - **Live In-Keyboard Opacity Slider**: Tap the opacity drop icon in the floating toolbar to reveal a compact `40% – 100%` slider + one-tap presets (`50%`, `70%`, `85%`, `100%`) and adjust floating transparency live over any app.
 - **Thumb-Friendly Bottom Toolbar Option**: Place the floating quick toolbar at the top or move it to the bottom edge for effortless one-handed thumb reach.
 - **Swipe Down to Collapse & Translucent Edge Peek**: Quickly flick down on the top drag bar to collapse the keyboard immediately, or fold into a slim translucent edge tab (`Edge Peek`) or classic floating pill with smooth animations.
@@ -47,7 +47,7 @@ A lightweight, **floating 3-column vertical Android keyboard** (`InputMethodServ
 - **Primary & Secondary Key Editor + Tap-to-Swap & JSON Backup (v4)**: Edit any key's primary and secondary characters, swap any two keys in two taps, and back up or restore everything as JSON.
 
 ## Installation on Android
-1. Download [`3ColsFloatingKeyboard-v1.7.0.apk`](https://github.com/ammarmohammed79/FloatCol3Keyboard/releases/latest/download/3ColsFloatingKeyboard-v1.7.0.apk) on your Android device and install it (or install via **Komi Store**).
+1. Download [`3ColsFloatingKeyboard-v1.7.1.apk`](https://github.com/ammarmohammed79/FloatCol3Keyboard/releases/latest/download/3ColsFloatingKeyboard-v1.7.1.apk) on your Android device and install it (or install via **Komi Store**).
 2. Open **3Cols Floating Keyboard**, tap **Open Keyboard Settings**, and enable **3Cols Floating Keyboard**.
 3. Tap **Choose Input Method**, select **3Cols Floating Keyboard**, and customize your themes, toolbar, numerals, photo background, and keys.
 

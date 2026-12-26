@@ -207,13 +207,18 @@
     <string name="tile_switched_previous">تمت العودة إلى الكيبورد السابق</string>
 
     <string name="qs_tile_card_title">3. زر الاختصار السريع (Quick Tile)</string>
-    <string name="qs_tile_card_desc">بدّل بين أي كيبورد و«3Cols Floating Keyboard» من شريط الإعدادات السريعة في الأعلى، واضغط مرة أخرى للعودة مباشرة إلى الكيبورد السابق.</string>
-    <string name="qs_tile_mode_instant">التبديل الفوري المباشر مفعّل</string>
-    <string name="qs_tile_mode_standard">الوضع القياسي</string>
+    <string name="qs_tile_card_desc">حوّل تلقائياً بين أي كيبورد و«3Cols Floating Keyboard» بدون ظهور قائمة الاختيار. فعّل «3Cols Quick Switcher» مرة واحدة من الزر أدناه للتحويل الفوري بضغطة واحدة.</string>
+    <string name="qs_tile_mode_instant">التحويل التلقائي الفوري مفعّل</string>
+    <string name="qs_tile_mode_standard">يحتاج تفعيل التحويل التلقائي</string>
+    <string name="btn_enable_auto_switch">تفعيل التحويل التلقائي (بدون قائمة الاختيار)</string>
     <string name="btn_add_qs_tile">إضافة زر Quick Tile لشريط الإعدادات السريعة</string>
-    <string name="btn_copy_adb_instant">نسخ أمر التبديل الفوري الاختياري (ADB / Shizuku)</string>
+    <string name="btn_copy_adb_instant">بديل: نسخ أمر التفعيل عبر ADB / Shizuku</string>
     <string name="qs_tile_added">تمت إضافة زر 3Cols Keyboard إلى الإعدادات السريعة</string>
     <string name="qs_tile_already_added">زر 3Cols Keyboard موجود بالفعل في الإعدادات السريعة</string>
     <string name="qs_tile_manual_hint">اسحب شريط الإشعارات للأسفل، اضغط تعديل (القلم)، واسحب «3Cols Keyboard» للأعلى</string>
     <string name="adb_cmd_copied">تم نسخ أمر التفعيل الفوري إلى الحافظة</string>
+    <string name="accessibility_switcher_label">3Cols Quick Switcher</string>
+    <string name="accessibility_switcher_desc">يُستخدم حصرياً للتحويل التلقائي الفوري بين الكيبورد السابق و3Cols Floating Keyboard عند الضغط على Quick Tile. لا يقرأ محتوى الشاشة أبداً.</string>
+    <string name="tile_enable_auto_switch_hint">افتح التطبيق وفعّل «3Cols Quick Switcher» للتحويل التلقائي بدون هذه القائمة</string>
+    <string name="auto_switch_setup_toast">ابحث عن «3Cols Quick Switcher» داخل التطبيقات المثبّتة وقم بتفعيله</string>
 </resources>

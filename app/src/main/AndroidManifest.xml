@@ -60,5 +60,18 @@
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
         </service>
+
+        <service
+            android:name=".ime.QuickSwitchAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_switcher_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice.AccessibilityService"
+                android:resource="@xml/ime_switcher_accessibility" />
+        </service>
     </application>
 </manifest>

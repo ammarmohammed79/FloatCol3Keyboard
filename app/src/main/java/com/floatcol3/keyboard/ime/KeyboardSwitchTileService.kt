@@ -14,12 +14,9 @@ import com.floatcol3.keyboard.R
 import com.floatcol3.keyboard.data.KeyboardPreferences
 
 /**
- * Quick Settings Tile that toggles between any currently used keyboard and 3Cols Floating Keyboard:
- * - From another keyboard -> remembers it as the previous keyboard and switches to 3Cols Floating Keyboard
- *   (instantly if WRITE_SECURE_SETTINGS is granted, or via Android's 1-tap IME picker otherwise).
- * - From 3Cols Floating Keyboard -> switches directly back to the previous keyboard (instantly via
- *   WRITE_SECURE_SETTINGS or Android's official InputMethodService.switchToPreviousInputMethod(),
- *   falling back to the IME picker if the keyboard service is not currently bound).
+ * Quick Settings Tile that automatically toggles between any active keyboard and
+ * 3Cols Floating Keyboard without showing the "Choose input method" dialog when
+ * QuickSwitchAccessibilityService (Android 11+) or WRITE_SECURE_SETTINGS is active.
  */
 class KeyboardSwitchTileService : TileService() {
 
@@ -56,43 +53,61 @@ class KeyboardSwitchTileService : TileService() {
     private fun switchFrom3ColsToPrevious() {
         val savedPrev = preferences.loadPreviousImeId()
         val prevImeId = ImeSwitchHelper.resolvePreviousImeId(this, savedPrev)
+        val prevName = ImeSwitchHelper.resolveImeDisplayName(this, prevImeId)
+        val switchedMsg = if (!prevName.isNullOrBlank()) {
+            getString(R.string.tile_switched_to, prevName)
+        } else {
+            getString(R.string.tile_switched_previous)
+        }
 
-        // 1) Instant direct switch when WRITE_SECURE_SETTINGS is granted
+        // 1) Automatic 1-tap switch via Accessibility SoftKeyboardController (Android 11+, no ADB/root)
+        if (prevImeId != null && QuickSwitchAccessibilityService.switchToIme(prevImeId, dismissShade = true)) {
+            refreshTileState()
+            Toast.makeText(this, switchedMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 2) Automatic direct switch when WRITE_SECURE_SETTINGS is granted
         if (prevImeId != null && ImeSwitchHelper.directSwitchToIme(this, prevImeId)) {
             refreshTileState()
-            val name = ImeSwitchHelper.resolveImeDisplayName(this, prevImeId)
-            val msg = if (!name.isNullOrBlank()) {
-                getString(R.string.tile_switched_to, name)
-            } else {
-                getString(R.string.tile_switched_previous)
-            }
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, switchedMsg, Toast.LENGTH_SHORT).show()
             return
         }
 
-        // 2) Instant switch back via running InputMethodService (works on standard Android with no special permission!)
+        // 3) Instant switch back via running InputMethodService (zero permissions needed)
         if (FloatCol3InputMethodService.switchActiveServiceToPrevious()) {
             refreshTileState()
-            Toast.makeText(this, R.string.tile_switched_previous, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, switchedMsg, Toast.LENGTH_SHORT).show()
             return
         }
 
-        // 3) Fallback: collapse shade and immediately show Android's native IME picker
+        // 4) Last-resort fallback: native IME picker
         launchImePicker()
     }
 
     private fun switchFromOtherTo3Cols() {
-        // Save the currently active keyboard so we can jump straight back to it next tap
+        // Save the currently active keyboard so the next tap returns straight to it
         recordOtherKeyboardIfActive()
 
         val ourImeId = ImeSwitchHelper.resolveOurImeId(this)
-        if (ImeSwitchHelper.directSwitchToIme(this, ourImeId)) {
+        val switchedMsg = getString(R.string.tile_switched_to, getString(R.string.app_name))
+
+        // 1) Automatic 1-tap switch via Accessibility SoftKeyboardController (Android 11+, no ADB/root)
+        if (QuickSwitchAccessibilityService.switchToIme(ourImeId, dismissShade = true)) {
             refreshTileState()
-            Toast.makeText(this, getString(R.string.tile_switched_to, getString(R.string.app_name)), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, switchedMsg, Toast.LENGTH_SHORT).show()
             return
         }
 
-        // Without WRITE_SECURE_SETTINGS, Android requires user confirmation via the system IME picker
+        // 2) Automatic direct switch when WRITE_SECURE_SETTINGS is granted
+        if (ImeSwitchHelper.directSwitchToIme(this, ourImeId)) {
+            refreshTileState()
+            Toast.makeText(this, switchedMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 3) Fallback if automatic switcher service hasn't been enabled yet
+        Toast.makeText(this, R.string.tile_enable_auto_switch_hint, Toast.LENGTH_LONG).show()
         launchImePicker()
     }
 

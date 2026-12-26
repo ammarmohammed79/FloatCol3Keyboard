@@ -1,0 +1,3 @@
+- Automatic 1-tap Quick Settings Tile switching (no "Choose input method" popup!) on Android 11+ via privacy-first 3Cols Quick Switcher (SoftKeyboardController.switchToInputMethod) — no PC, ADB, or root required
+- Auto-dismisses the Quick Settings shade after switching (Android 12+)
+- Fixed IME ID short/full component normalization and subtype reset for direct WRITE_SECURE_SETTINGS switching

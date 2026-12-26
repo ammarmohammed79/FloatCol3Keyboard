@@ -229,6 +229,11 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
 
+        binding.btnEnableAutoSwitch.setOnClickListener {
+            Toast.makeText(this, R.string.auto_switch_setup_toast, Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
         binding.btnAddQsTile.setOnClickListener {
             requestAddQuickSettingsTile()
         }
@@ -1198,9 +1203,11 @@ class MainActivity : AppCompatActivity() {
         binding.tvActiveStatus.setText(if (isActive) R.string.status_active else R.string.status_not_active)
         binding.tvActiveStatus.setTextColor(ContextCompat.getColor(this, if (isActive) R.color.status_ok else R.color.status_warn))
 
-        val instantMode = ImeSwitchHelper.hasWriteSecureSettings(this)
+        val instantMode = ImeSwitchHelper.hasInstantAutoSwitch(this)
         binding.tvQsTileMode.setText(if (instantMode) R.string.qs_tile_mode_instant else R.string.qs_tile_mode_standard)
-        binding.tvQsTileMode.setTextColor(ContextCompat.getColor(this, if (instantMode) R.color.status_ok else R.color.brand_primary))
+        binding.tvQsTileMode.setTextColor(ContextCompat.getColor(this, if (instantMode) R.color.status_ok else R.color.status_warn))
+        val canUseAccessibilityAutoSwitch = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        binding.btnEnableAutoSwitch.visibility = if (!instantMode && canUseAccessibilityAutoSwitch) View.VISIBLE else View.GONE
         binding.btnCopyAdbInstant.visibility = if (instantMode) View.GONE else View.VISIBLE
 
         KeyboardSwitchTileService.requestTileUpdate(this)

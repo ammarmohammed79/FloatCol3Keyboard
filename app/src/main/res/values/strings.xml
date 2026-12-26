@@ -206,14 +206,19 @@
     <string name="tile_switched_to">Switched to %1$s</string>
     <string name="tile_switched_previous">Switched back to previous keyboard</string>
 
-    <string name="qs_tile_card_title">3. Quick Settings Tile (Fast Switch)</string>
-    <string name="qs_tile_card_desc">Switch between any keyboard and 3Cols Floating Keyboard from Android\'s Quick Settings shade, and tap again to return straight to your previous keyboard.</string>
-    <string name="qs_tile_mode_instant">Instant 1-Tap 2-Way Active</string>
-    <string name="qs_tile_mode_standard">Standard Mode</string>
+    <string name="qs_tile_card_title">3. Quick Settings Tile (Auto Switch)</string>
+    <string name="qs_tile_card_desc">Switch automatically between any keyboard and 3Cols Floating Keyboard from Quick Settings without the chooser popup. Enable "3Cols Quick Switcher" once below for instant 1-tap switching.</string>
+    <string name="qs_tile_mode_instant">Auto 1-Tap Switch Active</string>
+    <string name="qs_tile_mode_standard">Needs Auto-Switch Enabled</string>
+    <string name="btn_enable_auto_switch">Enable Automatic Switching (No Popup)</string>
     <string name="btn_add_qs_tile">Add Quick Tile to Notification Shade</string>
-    <string name="btn_copy_adb_instant">Copy Optional Instant-Switch Command (ADB / Shizuku)</string>
+    <string name="btn_copy_adb_instant">Alternative: Copy ADB / Shizuku Grant Command</string>
     <string name="qs_tile_added">3Cols Keyboard tile added to Quick Settings</string>
     <string name="qs_tile_already_added">3Cols Keyboard tile is already in Quick Settings</string>
     <string name="qs_tile_manual_hint">Swipe down Quick Settings, tap Edit (pencil), and drag "3Cols Keyboard" into your active tiles</string>
     <string name="adb_cmd_copied">ADB grant command copied to clipboard</string>
+    <string name="accessibility_switcher_label">3Cols Quick Switcher</string>
+    <string name="accessibility_switcher_desc">Used solely to switch automatically between your previous keyboard and 3Cols Floating Keyboard when tapping the Quick Settings Tile. Does not read screen content.</string>
+    <string name="tile_enable_auto_switch_hint">Open 3Cols Floating Keyboard and enable "3Cols Quick Switcher" for automatic 1-tap switching without this popup</string>
+    <string name="auto_switch_setup_toast">Find "3Cols Quick Switcher" under Installed Apps and turn it ON</string>
 </resources>

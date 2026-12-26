@@ -53,4 +53,22 @@ class ImeSwitchHelperTest {
         )
         assertNull(chosen)
     }
+
+    @Test
+    fun normalizesShortAndFullImeIds() {
+        val fullOurIme = "com.floatcol3.keyboard/com.floatcol3.keyboard.ime.FloatCol3InputMethodService"
+        assertTrue(ImeSwitchHelper.isSameImeId(ourIme, fullOurIme))
+        assertEquals(fullOurIme, ImeSwitchHelper.normalizeImeId(ourIme))
+
+        val samsungShort = "com.samsung.android.honeyboard/.service.HoneyBoardService"
+        val samsungFull = "com.samsung.android.honeyboard/com.samsung.android.honeyboard.service.HoneyBoardService"
+        assertTrue(ImeSwitchHelper.isSameImeId(samsungShort, samsungFull))
+        val chosen = ImeSwitchHelper.selectPreviousImeCandidate(
+            currentImeId = ourIme,
+            savedPreviousId = samsungFull,
+            enabledImeIds = listOf(gboard, samsungShort, ourIme),
+            ourPackageName = ourPkg
+        )
+        assertEquals(samsungShort, chosen)
+    }
 }

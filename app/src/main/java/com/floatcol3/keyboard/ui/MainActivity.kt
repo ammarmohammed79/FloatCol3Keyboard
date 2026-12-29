@@ -34,6 +34,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.floatcol3.keyboard.R
@@ -317,6 +318,40 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnImportBackup.setOnClickListener {
             importBackupLauncher.launch(arrayOf("application/json", "text/*"))
+        }
+
+        binding.btnCheckUpdates.setOnClickListener {
+            openExternalUrl(URL_RELEASES_LATEST)
+        }
+
+        binding.btnSourceCode.setOnClickListener {
+            openExternalUrl(URL_SOURCE_CODE)
+        }
+
+        populateAboutInfo()
+    }
+
+    private fun populateAboutInfo() {
+        val (versionName, versionCode) = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            val name = info.versionName.orEmpty().ifBlank { "1.0.0" }
+            val code = PackageInfoCompat.getLongVersionCode(info)
+            name to code
+        }.getOrDefault("1.0.0" to 1L)
+
+        binding.tvAboutVersion.text = getString(R.string.about_version_fmt, versionName, versionCode)
+    }
+
+    private fun openExternalUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(this, R.string.browser_open_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1235,6 +1270,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_REQUEST_MIC = "request_mic_permission"
+        private const val URL_SOURCE_CODE = "https://github.com/ammarmohammed79/FloatCol3Keyboard"
+        private const val URL_RELEASES_LATEST = "https://github.com/ammarmohammed79/FloatCol3Keyboard/releases/latest"
         private const val MIN_WIDTH_DP = 156
         private const val MIN_KEY_HEIGHT_DP = 28
         private const val MIN_KEY_FONT_SP = 12

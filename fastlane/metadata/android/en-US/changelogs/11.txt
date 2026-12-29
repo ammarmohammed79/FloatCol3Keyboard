@@ -1,0 +1,1 @@
+- Added an About section at the bottom of Settings showing the app icon, app name, automatically synced version & build number, Check for Updates, and Source Code (GitHub)

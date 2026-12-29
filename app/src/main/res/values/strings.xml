@@ -221,4 +221,12 @@
     <string name="accessibility_switcher_desc">Used solely to switch automatically between your previous keyboard and 3Cols Floating Keyboard when tapping the Quick Settings Tile. Does not read screen content.</string>
     <string name="tile_enable_auto_switch_hint">Open 3Cols Floating Keyboard and enable "3Cols Quick Switcher" for automatic 1-tap switching without this popup</string>
     <string name="auto_switch_setup_toast">Find "3Cols Quick Switcher" under Installed Apps and turn it ON</string>
+
+    <!-- About Section -->
+    <string name="about_title">About</string>
+    <string name="about_version_fmt">Version %1$s (Build %2$d)</string>
+    <string name="about_license_note">Open-source (MIT License) • Zero Internet Permission</string>
+    <string name="btn_check_updates">Check for Updates</string>
+    <string name="btn_source_code">Source Code (GitHub)</string>
+    <string name="browser_open_failed">Could not open browser</string>
 </resources>

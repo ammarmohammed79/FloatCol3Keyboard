@@ -221,4 +221,12 @@
     <string name="accessibility_switcher_desc">يُستخدم حصرياً للتحويل التلقائي الفوري بين الكيبورد السابق و3Cols Floating Keyboard عند الضغط على Quick Tile. لا يقرأ محتوى الشاشة أبداً.</string>
     <string name="tile_enable_auto_switch_hint">افتح التطبيق وفعّل «3Cols Quick Switcher» للتحويل التلقائي بدون هذه القائمة</string>
     <string name="auto_switch_setup_toast">ابحث عن «3Cols Quick Switcher» داخل التطبيقات المثبّتة وقم بتفعيله</string>
+
+    <!-- قسم حول التطبيق -->
+    <string name="about_title">حول التطبيق (About)</string>
+    <string name="about_version_fmt">الإصدار %1$s (البناء %2$d)</string>
+    <string name="about_license_note">مفتوح المصدر (رخصة MIT) • بدون إذن إنترنت لخصوصية كاملة</string>
+    <string name="btn_check_updates">التحقق من التحديثات (Check for Updates)</string>
+    <string name="btn_source_code">الكود المصدري (Source Code)</string>
+    <string name="browser_open_failed">تعذّر فتح المتصفح</string>
 </resources>

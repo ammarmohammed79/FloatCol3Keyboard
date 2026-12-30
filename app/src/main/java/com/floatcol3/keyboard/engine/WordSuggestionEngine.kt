@@ -51,7 +51,11 @@ class WordSuggestionEngine(
         limit: Int = 3
     ): List<String> {
         val clean = prefix.trim()
-        val baseDict = if (language == KeyboardLanguage.ARABIC) ARABIC_DICT else ENGLISH_DICT
+        val baseDict = when (language) {
+            KeyboardLanguage.ARABIC -> ARABIC_DICT
+            KeyboardLanguage.ENGLISH -> ENGLISH_DICT
+            else -> emptyList()
+        }
         val lowerClean = clean.lowercase()
 
         if (clean.isEmpty()) {
@@ -84,17 +88,26 @@ class WordSuggestionEngine(
             .map { it.key }
             .take(limit)
 
-        // Preserve leading uppercase if English user typed a capitalized prefix
-        return if (language == KeyboardLanguage.ENGLISH && clean.firstOrNull()?.isUpperCase() == true) {
+        // Preserve leading uppercase for bicameral scripts when user typed a capitalized prefix
+        return if (language.supportsAutoCaps && clean.firstOrNull()?.isUpperCase() == true) {
             ranked.map { w -> w.replaceFirstChar { it.uppercase() } }
         } else {
             ranked
         }
     }
 
-    private fun matchesLanguage(word: String, language: KeyboardLanguage): Boolean {
-        val hasArabic = word.any { it in '\u0600'..'\u06FF' }
-        return if (language == KeyboardLanguage.ARABIC) hasArabic else !hasArabic
+    private fun matchesLanguage(word: String, language: KeyboardLanguage): Boolean = when (language) {
+        KeyboardLanguage.ARABIC, KeyboardLanguage.KURDISH, KeyboardLanguage.PERSIAN,
+        KeyboardLanguage.URDU, KeyboardLanguage.PASHTO -> word.any { it in '\u0600'..'\u06FF' }
+        KeyboardLanguage.HEBREW -> word.any { it in '\u0590'..'\u05FF' }
+        KeyboardLanguage.RUSSIAN, KeyboardLanguage.UKRAINIAN, KeyboardLanguage.BULGARIAN ->
+            word.any { it in '\u0400'..'\u04FF' }
+        KeyboardLanguage.GREEK -> word.any { it in '\u0370'..'\u03FF' }
+        KeyboardLanguage.HINDI -> word.any { it in '\u0900'..'\u097F' }
+        KeyboardLanguage.BENGALI -> word.any { it in '\u0980'..'\u09FF' }
+        KeyboardLanguage.THAI -> word.any { it in '\u0E00'..'\u0E7F' }
+        KeyboardLanguage.KOREAN -> word.any { it in '\uAC00'..'\uD7A3' || it in '\u3131'..'\u3163' }
+        else -> word.any { it in 'A'..'Z' || it in 'a'..'z' || it in '\u00C0'..'\u024F' }
     }
 
     private fun isArabicDiacritic(c: Char): Boolean = c in '\u064B'..'\u065F'

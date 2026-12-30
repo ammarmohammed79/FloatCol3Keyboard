@@ -87,8 +87,9 @@
     <string name="setting_reset_pos">إعادة ضبط موقع الكيبورد</string>
     <string name="pos_reset_done">تمت إعادة ضبط موقع الكيبورد العائم</string>
 
-    <string name="languages_title">اللغات المفعّلة على الكيبورد</string>
+    <string name="languages_title">اللغات المفعّلة على الكيبورد (28 لغة)</string>
     <string name="languages_desc">اختر اللغات التي تظهر عند الضغط على أيقونة الكرة الأرضية</string>
+    <string name="languages_search_hint">ابحث بين 28 لغة (مثل: Urdu، الكورية، الإسبانية…)</string>
     <string name="lang_ar">العربية</string>
     <string name="lang_en">English</string>
     <string name="lang_ku">کوردی (السورانية)</string>
@@ -151,7 +152,7 @@
     <string name="profile_applied">تم تطبيق الوضع بنجاح</string>
 
     <string name="setting_double_space_period">النقر المزدوج على المسافة يضيف نقطة (. )</string>
-    <string name="setting_auto_caps">تكبير أول حرف تلقائياً في اللغات اللاتينية</string>
+    <string name="setting_auto_caps">تكبير أول حرف تلقائياً (اللاتينية والسيريلية واليونانية)</string>
 
     <string name="toolbar_title">تخصيص شريط الأدوات العائم</string>
     <string name="toolbar_desc">اختر الأيقونات التي تظهر في أعلى الكيبورد (بما في ذلك شريط الشفافية المباشر والكتابة بالصوت)</string>
@@ -192,7 +193,7 @@
     <string name="stats_reset_done">تم تصفير إحصائيات الكتابة</string>
 
     <!-- ميزات v1.6.0 -->
-    <string name="setting_eastern_numerals">استخدام الأرقام العربية الشرقية (٠ ١ ٢ ٣) مع العربية والكردية والفارسية</string>
+    <string name="setting_eastern_numerals">استخدام الأرقام العربية الشرقية (٠ ١ ٢ ٣) مع اللغات ذات الخط العربي</string>
     <string name="setting_bottom_toolbar">نقل شريط الأدوات العائم للأسفل (أقرب للإبهام)</string>
     <string name="setting_swipe_down_collapse">السحب السريع لأسفل على الشريط العلوي لطيّ الكيبورد فوراً</string>
     <string name="setting_show_secondary_hints">إظهار تلميحات الحروف الثانوية في زاوية الأزرار</string>

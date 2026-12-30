@@ -1,12 +1,53 @@
 package com.floatcol3.keyboard.model
 
-enum class KeyboardLanguage(val badge: String, val isRtlScript: Boolean) {
-    ARABIC("ع", true),
-    ENGLISH("EN", false),
-    KURDISH("کو", true),
-    PERSIAN("فا", true),
-    TURKISH("TR", false),
-    FRENCH("FR", false);
+enum class KeyboardLanguage(
+    val badge: String,
+    val isRtlScript: Boolean,
+    val usesArabicNumerals: Boolean,
+    val supportsShiftCase: Boolean,
+    val supportsAutoCaps: Boolean,
+    val speechLocale: String,
+    val spaceLabel: String,
+    val displayNameEn: String,
+    val nativeName: String
+) {
+    // Original 6 languages
+    ARABIC("ع", true, true, false, false, "ar-IQ", "مسافة", "Arabic", "العربية"),
+    ENGLISH("EN", false, false, true, true, "en-US", "Space", "English", "English"),
+    KURDISH("کو", true, true, false, false, "ckb-IQ", "بۆشایی", "Kurdish (Sorani)", "کوردی"),
+    PERSIAN("فا", true, true, false, false, "fa-IR", "فاصله", "Persian", "فارسی"),
+    TURKISH("TR", false, false, true, true, "tr-TR", "Boşluk", "Turkish", "Türkçe"),
+    FRENCH("FR", false, false, true, true, "fr-FR", "Espace", "French", "Français"),
+
+    // Tier 1: Arabic-script (+2)
+    URDU("ار", true, true, false, false, "ur-PK", "وقفہ", "Urdu", "اردو"),
+    PASHTO("پښ", true, true, false, false, "ps-AF", "تش ځای", "Pashto", "پښتو"),
+
+    // Tier 1: Global Latin-script (+10)
+    SPANISH("ES", false, false, true, true, "es-ES", "Espacio", "Spanish", "Español"),
+    PORTUGUESE("PT", false, false, true, true, "pt-BR", "Espaço", "Portuguese", "Português"),
+    INDONESIAN("ID", false, false, true, true, "id-ID", "Spasi", "Indonesian", "Indonesia"),
+    GERMAN("DE", false, false, true, true, "de-DE", "Leertaste", "German", "Deutsch"),
+    VIETNAMESE("VI", false, false, true, true, "vi-VN", "Cách", "Vietnamese", "Tiếng Việt"),
+    ITALIAN("IT", false, false, true, true, "it-IT", "Spazio", "Italian", "Italiano"),
+    POLISH("PL", false, false, true, true, "pl-PL", "Spacja", "Polish", "Polski"),
+    DUTCH("NL", false, false, true, true, "nl-NL", "Spatie", "Dutch", "Nederlands"),
+    ROMANIAN("RO", false, false, true, true, "ro-RO", "Spațiu", "Romanian", "Română"),
+    SWEDISH("SV", false, false, true, true, "sv-SE", "Mellanslag", "Swedish", "Svenska"),
+
+    // Tier 1: Cyrillic, Greek, Hebrew & Kurmanji (+6)
+    RUSSIAN("RU", false, false, true, true, "ru-RU", "Пробел", "Russian", "Русский"),
+    UKRAINIAN("UK", false, false, true, true, "uk-UA", "Пробіл", "Ukrainian", "Українська"),
+    BULGARIAN("BG", false, false, true, true, "bg-BG", "Интервал", "Bulgarian", "Български"),
+    GREEK("EL", false, false, true, true, "el-GR", "Διάστημα", "Greek", "Ελληνικά"),
+    HEBREW("עב", true, false, false, false, "he-IL", "רווח", "Hebrew", "עברית"),
+    KURMANJI("KU", false, false, true, true, "ku-TR", "Valahî", "Kurdish (Kurmanji)", "Kurmancî"),
+
+    // Tier 2: Major Asian Scripts (+4)
+    HINDI("हि", false, false, false, false, "hi-IN", "स्पेस", "Hindi", "हिन्दी"),
+    BENGALI("বা", false, false, false, false, "bn-BD", "স্পেস", "Bengali", "বাংলা"),
+    THAI("ไท", false, false, false, false, "th-TH", "เว้นวรรค", "Thai", "ไทย"),
+    KOREAN("한", false, false, true, false, "ko-KR", "간격", "Korean", "한국어");
 
     companion object {
         fun fromName(name: String?): KeyboardLanguage =

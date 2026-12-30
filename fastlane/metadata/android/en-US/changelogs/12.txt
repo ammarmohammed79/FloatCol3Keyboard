@@ -1,0 +1,9 @@
+v1.8.0 — 28 Global Languages & Korean Hangul Engine:
+• Expanded language support from 6 to 28 global languages in both Direct (3xN) and Compact (3x4 Multi-Tap) 3-column layouts:
+  - Arabic-Script: Arabic, Kurdish (Sorani), Persian, Urdu, Pashto
+  - Latin-Script: English, Turkish, French, Spanish, Portuguese, Indonesian, German, Vietnamese, Italian, Polish, Dutch, Romanian, Swedish, Kurdish (Kurmanji)
+  - Cyrillic, Greek & Hebrew: Russian, Ukrainian, Bulgarian, Greek, Hebrew
+  - Major Asian Scripts: Hindi (Devanagari), Bengali, Thai, Korean (Hangul)
+• Added pure-Kotlin Korean Hangul syllable composition & step-by-step Backspace decomposition engine (supporting compound vowels and compound batchim splitting)
+• Added live 28-language search filter, active language counter, and horizontally scrollable 28-language Key Editor tabs in Settings
+• Enabled dedicated voice typing speech locales, script-aware word suggestions, and Auto-Caps across Latin, Cyrillic & Greek scripts

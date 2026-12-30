@@ -576,37 +576,61 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/languages_title"
-                    android:textColor="@color/brand_on_surface"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/languages_title"
+                        android:textColor="@color/brand_on_surface"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvEnabledLangCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2 / 28"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="8dp"
                     android:text="@string/languages_desc"
                     android:textColor="@color/brand_muted"
                     android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/etLanguageFilter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_search_box"
+                    android:hint="@string/languages_search_hint"
+                    android:imeOptions="actionDone"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:padding="10dp"
+                    android:textColor="@color/brand_on_surface"
+                    android:textColorHint="@color/brand_muted"
+                    android:textSize="13.5sp" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/cgEnabledLanguages"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:selectionRequired="true"
-                    app:singleSelection="false">
-
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangAr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_ar" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangEn" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_en" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangKu" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_ku" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangFa" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_fa" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangTr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_tr" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipLangFr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lang_fr" />
-                </com.google.android.material.chip.ChipGroup>
+                    app:singleSelection="false" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -920,22 +944,20 @@
                     android:textColor="@color/brand_muted"
                     android:textSize="13sp" />
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/cgEditorPage"
+                <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
+                    android:scrollbars="none">
 
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditAr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:text="@string/editor_tab_ar" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditEn" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_en" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditKu" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_ku" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditFa" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_fa" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditTr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_tr" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditFr" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_fr" />
-                    <com.google.android.material.chip.Chip android:id="@+id/chipEditSym" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/editor_tab_sym" />
-                </com.google.android.material.chip.ChipGroup>
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/cgEditorPage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSwapMode"

@@ -196,5 +196,62 @@ class KeyboardLayoutsTest {
         ).flatten()
         assertEquals("1", enStillWestern.first { it.id == "sym_1" }.output)
         assertEquals("0", enStillWestern.first { it.id == "sym_0" }.output)
+
+        // Hebrew is RTL but uses Western digits; Urdu & Pashto use Eastern Arabic numerals when enabled
+        val heStillWestern = KeyboardLayouts.buildRows(
+            language = KeyboardLanguage.HEBREW,
+            mode = LayoutMode.DIRECT_3COL,
+            symbolsActive = true,
+            shiftState = ShiftState.OFF,
+            useEasternArabicNumerals = true
+        ).flatten()
+        assertEquals("1", heStillWestern.first { it.id == "sym_1" }.output)
+
+        val urEastern = KeyboardLayouts.buildRows(
+            language = KeyboardLanguage.URDU,
+            mode = LayoutMode.DIRECT_3COL,
+            symbolsActive = true,
+            shiftState = ShiftState.OFF,
+            useEasternArabicNumerals = true
+        ).flatten()
+        assertEquals("١", urEastern.first { it.id == "sym_1" }.output)
+    }
+
+    @Test
+    fun all28LanguagesHaveUniqueIdsValidMetadataAndNonEmptyDirectAndCompactRows() {
+        assertEquals(28, KeyboardLanguage.entries.size)
+        for (lang in KeyboardLanguage.entries) {
+            assertTrue("Badge blank for $lang", lang.badge.isNotBlank())
+            assertTrue("Speech locale blank for $lang", lang.speechLocale.isNotBlank())
+            assertTrue("Space label blank for $lang", lang.spaceLabel.isNotBlank())
+            assertTrue("Native name blank for $lang", lang.nativeName.isNotBlank())
+
+            val directRows = KeyboardLayouts.buildRows(lang, LayoutMode.DIRECT_3COL, false, ShiftState.OFF)
+            assertTrue("Direct rows too short for $lang", directRows.size >= 9)
+            val directIds = directRows.flatten().map { it.id }
+            assertEquals("Duplicate key IDs in Direct mode for $lang", directIds.size, directIds.toSet().size)
+
+            val compactRows = KeyboardLayouts.buildRows(lang, LayoutMode.COMPACT_3X4, false, ShiftState.OFF)
+            assertEquals("Compact mode must be 4 body rows + 1 action row for $lang", 5, compactRows.size)
+        }
+    }
+
+    @Test
+    fun koreanShiftActivatesTenseConsonantsAndCompoundVowels() {
+        val base = KeyboardLayouts.buildRows(KeyboardLanguage.KOREAN, LayoutMode.DIRECT_3COL, false, ShiftState.OFF)
+            .dropLast(1).flatten().map { it.output }.toSet()
+        assertTrue("ㄱ" in base)
+        assertTrue("ㅏ" in base)
+        assertTrue("ㅐ" in base)
+
+        val shifted = KeyboardLayouts.buildRows(KeyboardLanguage.KOREAN, LayoutMode.DIRECT_3COL, false, ShiftState.ONCE)
+            .dropLast(1).flatten().map { it.output }.toSet()
+        assertTrue("ㄲ" in shifted)
+        assertTrue("ㄸ" in shifted)
+        assertTrue("ㅃ" in shifted)
+        assertTrue("ㅆ" in shifted)
+        assertTrue("ㅉ" in shifted)
+        assertTrue("ㅒ" in shifted)
+        assertTrue("ㅖ" in shifted)
     }
 }

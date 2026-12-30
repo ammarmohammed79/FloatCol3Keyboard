@@ -19,6 +19,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -75,6 +77,9 @@ class MainActivity : AppCompatActivity() {
 
     private var swapModeActive: Boolean = false
     private var pendingSwapKey: KeySpec? = null
+
+    private val langChipsMap = linkedMapOf<KeyboardLanguage, Chip>()
+    private val editorChipToLang = linkedMapOf<Int, KeyboardLanguage?>()
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -135,10 +140,73 @@ class MainActivity : AppCompatActivity() {
         applyEdgeToEdgeInsets()
 
         preferences = KeyboardPreferences(this)
+        populateLanguageChips()
+        populateEditorPageChips()
         setupButtons()
         setupListeners()
         syncUiFromPreferences()
         handleMicIntentIfNeeded(intent)
+    }
+
+    private fun populateLanguageChips() {
+        langChipsMap.clear()
+        binding.cgEnabledLanguages.removeAllViews()
+        for (lang in KeyboardLanguage.entries) {
+            val chip = Chip(
+                this,
+                null,
+                com.google.android.material.R.attr.chipStyle
+            ).apply {
+                id = View.generateViewId()
+                isCheckable = true
+                isCheckedIconVisible = true
+                text = if (lang.nativeName.equals(lang.displayNameEn, ignoreCase = true)) {
+                    lang.displayNameEn
+                } else {
+                    "${lang.nativeName} · ${lang.displayNameEn}"
+                }
+            }
+            langChipsMap[lang] = chip
+            binding.cgEnabledLanguages.addView(chip)
+        }
+    }
+
+    private fun populateEditorPageChips() {
+        editorChipToLang.clear()
+        binding.cgEditorPage.removeAllViews()
+        var firstId = View.NO_ID
+        for (lang in KeyboardLanguage.entries) {
+            val chipId = View.generateViewId()
+            if (firstId == View.NO_ID) firstId = chipId
+            val chip = Chip(
+                this,
+                null,
+                com.google.android.material.R.attr.chipStyle
+            ).apply {
+                id = chipId
+                isCheckable = true
+                isCheckedIconVisible = true
+                text = lang.nativeName
+            }
+            editorChipToLang[chipId] = lang
+            binding.cgEditorPage.addView(chip)
+        }
+        val symId = View.generateViewId()
+        val symChip = Chip(
+            this,
+            null,
+            com.google.android.material.R.attr.chipStyle
+        ).apply {
+            id = symId
+            isCheckable = true
+            isCheckedIconVisible = true
+            text = getString(R.string.editor_tab_sym)
+        }
+        editorChipToLang[symId] = null
+        binding.cgEditorPage.addView(symChip)
+        if (firstId != View.NO_ID) {
+            binding.cgEditorPage.check(firstId)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -404,20 +472,31 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // Enabled Languages multi-select chips
-        binding.cgEnabledLanguages.setOnCheckedStateChangeListener { _, checkedIds ->
+        // Enabled Languages multi-select chips (28 languages + live search filter)
+        binding.cgEnabledLanguages.setOnCheckedStateChangeListener { _, _ ->
             if (updatingLangChips) return@setOnCheckedStateChangeListener
-            val selected = mutableListOf<KeyboardLanguage>()
-            if (R.id.chipLangAr in checkedIds) selected.add(KeyboardLanguage.ARABIC)
-            if (R.id.chipLangEn in checkedIds) selected.add(KeyboardLanguage.ENGLISH)
-            if (R.id.chipLangKu in checkedIds) selected.add(KeyboardLanguage.KURDISH)
-            if (R.id.chipLangFa in checkedIds) selected.add(KeyboardLanguage.PERSIAN)
-            if (R.id.chipLangTr in checkedIds) selected.add(KeyboardLanguage.TURKISH)
-            if (R.id.chipLangFr in checkedIds) selected.add(KeyboardLanguage.FRENCH)
+            val selected = KeyboardLanguage.entries.filter { langChipsMap[it]?.isChecked == true }
             if (selected.isNotEmpty()) {
                 preferences.saveEnabledLanguages(selected)
+                binding.tvEnabledLangCount.text = "${selected.size} / ${KeyboardLanguage.entries.size}"
             }
         }
+
+        binding.etLanguageFilter.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val query = s?.toString()?.trim()?.lowercase().orEmpty()
+                for ((lang, chip) in langChipsMap) {
+                    val matches = query.isEmpty() ||
+                        lang.displayNameEn.lowercase().contains(query) ||
+                        lang.nativeName.lowercase().contains(query) ||
+                        lang.badge.lowercase().contains(query) ||
+                        lang.name.lowercase().contains(query)
+                    chip.visibility = if (matches) View.VISIBLE else View.GONE
+                }
+            }
+        })
 
         // Light Themes
         binding.cgLightThemes.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -556,14 +635,18 @@ class MainActivity : AppCompatActivity() {
 
         binding.cgEditorPage.setOnCheckedStateChangeListener { _, checkedIds ->
             pendingSwapKey = null
-            when (checkedIds.firstOrNull()) {
-                R.id.chipEditEn -> { editorLang = KeyboardLanguage.ENGLISH; editorSymbols = false }
-                R.id.chipEditKu -> { editorLang = KeyboardLanguage.KURDISH; editorSymbols = false }
-                R.id.chipEditFa -> { editorLang = KeyboardLanguage.PERSIAN; editorSymbols = false }
-                R.id.chipEditTr -> { editorLang = KeyboardLanguage.TURKISH; editorSymbols = false }
-                R.id.chipEditFr -> { editorLang = KeyboardLanguage.FRENCH; editorSymbols = false }
-                R.id.chipEditSym -> { editorSymbols = true }
-                else -> { editorLang = KeyboardLanguage.ARABIC; editorSymbols = false }
+            val checkedId = checkedIds.firstOrNull()
+            if (checkedId != null && editorChipToLang.containsKey(checkedId)) {
+                val lang = editorChipToLang[checkedId]
+                if (lang == null) {
+                    editorSymbols = true
+                } else {
+                    editorLang = lang
+                    editorSymbols = false
+                }
+            } else {
+                editorLang = KeyboardLanguage.ARABIC
+                editorSymbols = false
             }
             renderKeyEditorGrid()
         }
@@ -599,14 +682,12 @@ class MainActivity : AppCompatActivity() {
         updatingToolbarChips = false
         updateMicPermissionButton()
 
-        // Active Languages
+        // Active Languages (28)
         updatingLangChips = true
-        binding.chipLangAr.isChecked = KeyboardLanguage.ARABIC in current.enabledLanguages
-        binding.chipLangEn.isChecked = KeyboardLanguage.ENGLISH in current.enabledLanguages
-        binding.chipLangKu.isChecked = KeyboardLanguage.KURDISH in current.enabledLanguages
-        binding.chipLangFa.isChecked = KeyboardLanguage.PERSIAN in current.enabledLanguages
-        binding.chipLangTr.isChecked = KeyboardLanguage.TURKISH in current.enabledLanguages
-        binding.chipLangFr.isChecked = KeyboardLanguage.FRENCH in current.enabledLanguages
+        for ((lang, chip) in langChipsMap) {
+            chip.isChecked = lang in current.enabledLanguages
+        }
+        binding.tvEnabledLangCount.text = "${current.enabledLanguages.size} / ${KeyboardLanguage.entries.size}"
         updatingLangChips = false
 
         // Themes

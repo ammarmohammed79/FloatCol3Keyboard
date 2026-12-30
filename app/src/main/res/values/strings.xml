@@ -87,8 +87,9 @@
     <string name="setting_reset_pos">Reset Floating Position</string>
     <string name="pos_reset_done">Floating position reset to default</string>
 
-    <string name="languages_title">Active Keyboard Languages</string>
+    <string name="languages_title">Active Keyboard Languages (28)</string>
     <string name="languages_desc">Choose which languages appear when tapping the Globe key</string>
+    <string name="languages_search_hint">Search 28 languages (e.g. Urdu, Korean, Spanish…)</string>
     <string name="lang_ar">Arabic</string>
     <string name="lang_en">English</string>
     <string name="lang_ku">Kurdish (Sorani)</string>
@@ -151,7 +152,7 @@
     <string name="profile_applied">Profile applied</string>
 
     <string name="setting_double_space_period">Double-Space Inserts Period (. )</string>
-    <string name="setting_auto_caps">Auto-Capitalize First Letter (Latin)</string>
+    <string name="setting_auto_caps">Auto-Capitalize First Letter (Latin, Cyrillic &amp; Greek)</string>
 
     <string name="toolbar_title">Customizable Floating Toolbar</string>
     <string name="toolbar_desc">Choose which quick tools appear in the top icon bar (including live in-keyboard opacity &amp; voice typing)</string>
@@ -192,7 +193,7 @@
     <string name="stats_reset_done">Typing stats reset</string>
 
     <!-- v1.6.0 Features -->
-    <string name="setting_eastern_numerals">Eastern Arabic Numerals (٠ ١ ٢ ٣) for Arabic/Kurdish/Persian</string>
+    <string name="setting_eastern_numerals">Eastern Arabic Numerals (٠ ١ ٢ ٣) for Arabic-Script Languages</string>
     <string name="setting_bottom_toolbar">Place Floating Toolbar at Bottom (Thumb-Friendly)</string>
     <string name="setting_swipe_down_collapse">Swipe Down on Top Bar to Collapse Immediately</string>
     <string name="setting_show_secondary_hints">Show Secondary Key Hints on Key Corners</string>

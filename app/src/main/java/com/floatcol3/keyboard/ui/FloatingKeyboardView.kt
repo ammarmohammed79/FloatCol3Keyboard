@@ -1020,7 +1020,7 @@ class FloatingKeyboardView(
             }
         }.apply {
             setOnLongClickListener {
-                if (!settings.language.isRtlScript) return@setOnLongClickListener false
+                if (!settings.language.usesArabicNumerals) return@setOnLongClickListener false
                 performKeyFeedback(it)
                 dismissPopup()
                 val next = !settings.useEasternArabicNumerals
@@ -1289,8 +1289,8 @@ class FloatingKeyboardView(
         modeChip.text = if (settings.layoutMode == LayoutMode.DIRECT_3COL) "3×N" else "3×4"
         modeChip.typeface = resolveKeyTypeface(true)
         symChip.text = if (symbolsActive) {
-            if (settings.language.isRtlScript) "أبج" else "ABC"
-        } else if (settings.useEasternArabicNumerals && settings.language.isRtlScript) {
+            alphabetReturnLabel()
+        } else if (settings.useEasternArabicNumerals && settings.language.usesArabicNumerals) {
             "١٢٣"
         } else {
             "123"
@@ -1417,9 +1417,22 @@ class FloatingKeyboardView(
 
         addRow(listOf(
             buildKeyView(KeySpec("ed_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY), palette, false, true),
-            btn(if (settings.language.isRtlScript) "أبج" else "ABC", KeyStyle.NORMAL) { activeDrawer = ActiveDrawer.KEYS; rebuildVisuals() },
+            btn(alphabetReturnLabel(), KeyStyle.NORMAL) { activeDrawer = ActiveDrawer.KEYS; rebuildVisuals() },
             buildKeyView(KeySpec("ed_enter", "↵", action = KeyAction.ENTER, style = KeyStyle.ACCENT), palette, false, true)
         ), heightDp = 38, topMarginDp = 5)
+    }
+
+    private fun alphabetReturnLabel(): String = when (settings.language) {
+        KeyboardLanguage.ARABIC, KeyboardLanguage.KURDISH, KeyboardLanguage.PERSIAN,
+        KeyboardLanguage.URDU, KeyboardLanguage.PASHTO -> "أبج"
+        KeyboardLanguage.HEBREW -> "אבג"
+        KeyboardLanguage.RUSSIAN, KeyboardLanguage.UKRAINIAN, KeyboardLanguage.BULGARIAN -> "АБВ"
+        KeyboardLanguage.GREEK -> "ΑΒΓ"
+        KeyboardLanguage.HINDI -> "अआ"
+        KeyboardLanguage.BENGALI -> "অআ"
+        KeyboardLanguage.THAI -> "กข"
+        KeyboardLanguage.KOREAN -> "한글"
+        else -> "ABC"
     }
 
     /**
@@ -1601,7 +1614,7 @@ class FloatingKeyboardView(
         val bottomRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = LAYOUT_DIRECTION_LTR }
         val backKey = buildKeyView(KeySpec("emoji_bksp", "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY), palette, false, true)
         val returnToKeys = TextView(context).apply {
-            text = if (settings.language.isRtlScript) "أبج" else "ABC"
+            text = alphabetReturnLabel()
             setTextColor(palette.keyText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(typeface, Typeface.BOLD)

@@ -17,7 +17,7 @@ object SmartTypingHelper {
         textBeforeCursor: CharSequence?,
         language: KeyboardLanguage
     ): Boolean {
-        if (language.isRtlScript) return false
+        if (!language.supportsAutoCaps) return false
         if (textBeforeCursor.isNullOrEmpty()) return true
         val s = textBeforeCursor.toString()
         if (s.endsWith("\n")) return true

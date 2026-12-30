@@ -28,6 +28,7 @@ import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import com.floatcol3.keyboard.data.KeyboardPreferences
 import com.floatcol3.keyboard.engine.ClipboardStore
+import com.floatcol3.keyboard.engine.HangulComposer
 import com.floatcol3.keyboard.engine.MultiTapEngine
 import com.floatcol3.keyboard.engine.SmartTypingHelper
 import com.floatcol3.keyboard.engine.TextShortcutEngine
@@ -221,7 +222,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
             KeyAction.CHARACTER -> {
                 multiTapEngine.reset()
                 lastSpaceMs = 0L
-                ic.commitText(key.output, 1)
+                commitTextWithHangulIfNeeded(ic, view, key.output)
                 recordStatKey()
                 if (view.isSymbolsActive()) typedInSymbolsMode = true
                 if (view.currentShiftState() == ShiftState.ONCE) {
@@ -233,8 +234,33 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
             KeyAction.MULTI_TAP -> {
                 lastSpaceMs = 0L
                 val result = multiTapEngine.onTap(key.id, key.cycleChars, SystemClock.uptimeMillis()) ?: return
-                if (result.replacePreviousChar) ic.deleteSurroundingText(1, 0)
-                ic.commitText(result.textToCommit, 1)
+                val isKoreanJamo = view.currentLanguage() == KeyboardLanguage.KOREAN &&
+                    !view.isSymbolsActive() &&
+                    result.textToCommit.length == 1 &&
+                    HangulComposer.isHangulJamo(result.textToCommit[0])
+                if (isKoreanJamo) {
+                    val jamo = result.textToCommit[0]
+                    if (result.replacePreviousChar) {
+                        val prev = ic.getTextBeforeCursor(1, 0)?.firstOrNull()
+                        val decomposedChar = HangulComposer.backspace(prev)?.textToCommit?.firstOrNull()
+                        ic.deleteSurroundingText(1, 0)
+                        if (decomposedChar != null) {
+                            val composed = HangulComposer.compose(decomposedChar, jamo)
+                            if (composed.deleteBeforeCount > 0) {
+                                ic.commitText(composed.textToCommit, 1)
+                            } else {
+                                ic.commitText("$decomposedChar${composed.textToCommit}", 1)
+                            }
+                        } else {
+                            ic.commitText(jamo.toString(), 1)
+                        }
+                    } else {
+                        commitTextWithHangulIfNeeded(ic, view, result.textToCommit)
+                    }
+                } else {
+                    if (result.replacePreviousChar) ic.deleteSurroundingText(1, 0)
+                    ic.commitText(result.textToCommit, 1)
+                }
                 if (!result.replacePreviousChar) recordStatKey()
                 if (view.currentShiftState() == ShiftState.ONCE && !result.replacePreviousChar) {
                     view.setShiftState(ShiftState.OFF)
@@ -285,6 +311,21 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
                 val selected = ic.getSelectedText(0)
                 if (!TextUtils.isEmpty(selected)) {
                     ic.commitText("", 1)
+                } else if (view.currentLanguage() == KeyboardLanguage.KOREAN && !view.isSymbolsActive()) {
+                    val lastChar = ic.getTextBeforeCursor(1, 0)?.firstOrNull()
+                    val decomposed = HangulComposer.backspace(lastChar)
+                    if (decomposed != null) {
+                        if (decomposed.deleteBeforeCount > 0) {
+                            ic.deleteSurroundingText(decomposed.deleteBeforeCount, 0)
+                        }
+                        ic.commitText(decomposed.textToCommit, 1)
+                    } else {
+                        val before = ic.getTextBeforeCursor(2, 0)
+                        val deleteCount = if (before != null && before.length == 2 &&
+                            Character.isSurrogatePair(before[0], before[1])
+                        ) 2 else 1
+                        ic.deleteSurroundingText(deleteCount, 0)
+                    }
                 } else {
                     val before = ic.getTextBeforeCursor(2, 0)
                     val deleteCount = if (before != null && before.length == 2 &&
@@ -339,15 +380,37 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         }
     }
 
+    private fun commitTextWithHangulIfNeeded(
+        ic: android.view.inputmethod.InputConnection,
+        view: FloatingKeyboardView,
+        text: String
+    ) {
+        if (view.currentLanguage() == KeyboardLanguage.KOREAN &&
+            !view.isSymbolsActive() &&
+            text.length == 1 &&
+            HangulComposer.isHangulJamo(text[0])
+        ) {
+            val prev = ic.getTextBeforeCursor(1, 0)?.firstOrNull()
+            val composed = HangulComposer.compose(prev, text[0])
+            if (composed.deleteBeforeCount > 0) {
+                ic.deleteSurroundingText(composed.deleteBeforeCount, 0)
+            }
+            ic.commitText(composed.textToCommit, 1)
+        } else {
+            ic.commitText(text, 1)
+        }
+    }
+
     override fun onVariantSelected(text: String) {
         val ic = currentInputConnection ?: return
+        val view = floatingView ?: return
         multiTapEngine.reset()
         lastSpaceMs = 0L
-        ic.commitText(text, 1)
+        commitTextWithHangulIfNeeded(ic, view, text)
         recordStatKey()
-        if (floatingView?.isSymbolsActive() == true) typedInSymbolsMode = true
-        if (floatingView?.currentShiftState() == ShiftState.ONCE) {
-            floatingView?.setShiftState(ShiftState.OFF)
+        if (view.isSymbolsActive()) typedInSymbolsMode = true
+        if (view.currentShiftState() == ShiftState.ONCE) {
+            view.setShiftState(ShiftState.OFF)
         }
         refreshSuggestions()
     }
@@ -405,14 +468,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
 
     private fun startVoiceListening() {
         stopVoiceListening()
-        val langTag = when (floatingView?.currentLanguage() ?: KeyboardLanguage.ARABIC) {
-            KeyboardLanguage.ARABIC -> "ar-IQ"
-            KeyboardLanguage.ENGLISH -> "en-US"
-            KeyboardLanguage.KURDISH -> "ckb-IQ"
-            KeyboardLanguage.PERSIAN -> "fa-IR"
-            KeyboardLanguage.TURKISH -> "tr-TR"
-            KeyboardLanguage.FRENCH -> "fr-FR"
-        }
+        val langTag = (floatingView?.currentLanguage() ?: KeyboardLanguage.ARABIC).speechLocale
         runCatching {
             val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer.setRecognitionListener(object : RecognitionListener {

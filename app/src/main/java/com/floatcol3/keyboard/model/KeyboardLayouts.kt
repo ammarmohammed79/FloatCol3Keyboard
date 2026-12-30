@@ -2,7 +2,8 @@ package com.floatcol3.keyboard.model
 
 /**
  * Defines all keyboard pages using a strict 3-column vertical layout across
- * Arabic, English, Kurdish (Sorani), Persian (Farsi), Turkish, French, and Symbols.
+ * 28 global languages (Arabic-script, Latin, Cyrillic, Greek, Hebrew, Hindi,
+ * Bengali, Thai, Korean Hangul) and Symbols.
  * Every row contains exactly [COLUMNS] (3) keys.
  */
 object KeyboardLayouts {
@@ -33,6 +34,7 @@ object KeyboardLayouts {
                 KeyboardLanguage.PERSIAN -> buildPersianDirectRows()
                 KeyboardLanguage.TURKISH -> buildTurkishDirectRows(shiftState)
                 KeyboardLanguage.FRENCH -> buildFrenchDirectRows(shiftState)
+                else -> ExtendedKeyboardLayouts.buildDirectRows(language, shiftState)
             }
             else -> when (language) {
                 KeyboardLanguage.ARABIC -> buildArabicCompactRows()
@@ -40,6 +42,7 @@ object KeyboardLayouts {
                 KeyboardLanguage.PERSIAN -> buildPersianCompactRows()
                 KeyboardLanguage.ENGLISH, KeyboardLanguage.TURKISH, KeyboardLanguage.FRENCH ->
                     buildEnglishCompactRows(shiftState)
+                else -> ExtendedKeyboardLayouts.buildCompactRows(language, shiftState)
             }
         }
         return bodyRows.map { row ->
@@ -344,9 +347,9 @@ object KeyboardLayouts {
     }
 
     private fun buildSymbolsRows(language: KeyboardLanguage, useEasternArabicNumerals: Boolean): List<List<KeySpec>> {
-        val comma = if (language.isRtlScript) "،" else ","
-        val qmark = if (language.isRtlScript) "؟" else "?"
-        val eastern = useEasternArabicNumerals && language.isRtlScript
+        val comma = if (language.usesArabicNumerals) "،" else ","
+        val qmark = if (language.usesArabicNumerals) "؟" else "?"
+        val eastern = useEasternArabicNumerals && language.usesArabicNumerals
         fun digitKey(id: String, west: String, east: String, extraVariants: List<String> = emptyList()): KeySpec {
             val primary = if (eastern) east else west
             val alt = if (eastern) west else east
@@ -378,11 +381,11 @@ object KeyboardLayouts {
 
     /**
      * Symbols Page 2 (#+=) — strictly 3 columns x 7 rows:
-     * Currencies, math symbols, arrows, quotes, and Arabic diacritics/ornaments for RTL scripts.
+     * Currencies, math symbols, arrows, quotes, and Arabic diacritics/ornaments for Arabic-script languages.
      */
     private fun buildSymbolsPage2Rows(language: KeyboardLanguage, useEasternArabicNumerals: Boolean): List<List<KeySpec>> {
-        val backLabel = if (useEasternArabicNumerals && language.isRtlScript) "١٢٣" else "123"
-        if (language.isRtlScript) {
+        val backLabel = if (useEasternArabicNumerals && language.usesArabicNumerals) "١٢٣" else "123"
+        if (language.usesArabicNumerals) {
             return listOf(
                 row(key("sym2_fatha", "َ", variants = listOf("ً")), key("sym2_damma", "ُ", variants = listOf("ٌ")), key("sym2_kasra", "ِ", variants = listOf("ٍ"))),
                 row(key("sym2_shadda", "ّ"), key("sym2_sukun", "ْ"), key("sym2_tanwin", "ً", variants = listOf("ٌ", "ٍ", "ٰ"))),
@@ -416,14 +419,7 @@ object KeyboardLayouts {
         KeySpec(id = "act_backspace", label = "⌫", action = KeyAction.BACKSPACE, style = KeyStyle.SECONDARY),
         KeySpec(
             id = "act_space",
-            label = when (language) {
-                KeyboardLanguage.ARABIC -> "مسافة"
-                KeyboardLanguage.KURDISH -> "بۆشایی"
-                KeyboardLanguage.PERSIAN -> "فاصله"
-                KeyboardLanguage.TURKISH -> "Boşluk"
-                KeyboardLanguage.FRENCH -> "Espace"
-                KeyboardLanguage.ENGLISH -> "Space"
-            },
+            label = language.spaceLabel,
             action = KeyAction.SPACE,
             style = KeyStyle.NORMAL
         ),

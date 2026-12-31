@@ -387,6 +387,22 @@
                     android:textColor="@color/brand_on_surface" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swSuggestionsFloatingBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/setting_suggestions_floating_bar"
+                    android:textColor="@color/brand_on_surface" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swSuggestionsFloatingPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/setting_suggestions_floating_panel"
+                    android:textColor="@color/brand_on_surface" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/swEmoji"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

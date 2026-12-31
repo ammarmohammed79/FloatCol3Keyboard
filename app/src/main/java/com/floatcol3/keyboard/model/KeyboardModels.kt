@@ -545,6 +545,8 @@ data class KeyboardSettings(
     val snapToEdges: Boolean = true,
     val emojiEnabled: Boolean = true,
     val suggestionsEnabled: Boolean = true,
+    val suggestionsFloatingBarEnabled: Boolean = false,
+    val suggestionsFloatingPanelEnabled: Boolean = false,
     val autoReturnFromSymbols: Boolean = true,
     val autoExpandShortcuts: Boolean = true,
     val showClipboardBtn: Boolean = true,
@@ -562,9 +564,23 @@ data class KeyboardSettings(
     val posY: Float = -1f,
     val landPosX: Float = -1f,
     val landPosY: Float = -1f,
+    val sugBarPosX: Float = -1f,
+    val sugBarPosY: Float = -1f,
+    val sugPanelPosX: Float = -1f,
+    val sugPanelPosY: Float = -1f,
     val customKeys: Map<String, CustomKeyOverride> = emptyMap(),
     val textShortcuts: Map<String, String> = DEFAULT_SHORTCUTS
 ) {
+    fun anySuggestionsEnabled(): Boolean =
+        suggestionsEnabled || suggestionsFloatingBarEnabled || suggestionsFloatingPanelEnabled
+
+    fun maxSuggestionCount(): Int = when {
+        suggestionsFloatingPanelEnabled -> 9
+        suggestionsFloatingBarEnabled -> 6
+        suggestionsEnabled -> 3
+        else -> 0
+    }
+
     fun nextEnabledLanguage(): KeyboardLanguage {
         val list = enabledLanguages.ifEmpty { listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH) }
         val idx = list.indexOf(language)

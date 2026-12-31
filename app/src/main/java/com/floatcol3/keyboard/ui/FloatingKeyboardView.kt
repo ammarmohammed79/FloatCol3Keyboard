@@ -30,6 +30,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -57,11 +58,11 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * Draggable, resizable, floating vertical 3-column keyboard view (v1.5.0).
- * Supports live in-keyboard opacity slider, custom photo background with dim overlay,
- * customizable toolbar, voice typing indicator, symbols page 2 (#+=), key font styles,
- * long-press Globe IME picker, Flick-Up secondary keys, Editing Pad, Mini Calculator,
- * Smart Clipboard, optional Emoji & Suggestions, Incognito mode, and smooth animations.
+ * Draggable, resizable, floating vertical 3-column keyboard view (v1.9.0).
+ * Supports live in-keyboard opacity slider, independent Floating Suggestions Bar & Panel,
+ * custom photo background with dim overlay, customizable toolbar, voice typing indicator,
+ * symbols page 2 (#+=), key font styles, long-press Globe IME picker, Flick-Up secondary keys,
+ * Editing Pad, Mini Calculator, Smart Clipboard, optional Emoji & Suggestions, and Incognito mode.
  */
 class FloatingKeyboardView(
     context: Context,
@@ -94,6 +95,8 @@ class FloatingKeyboardView(
         fun onDeleteClip(id: String)
         fun onClearUnpinnedClips()
         fun onPositionSaved(x: Float, y: Float, isLandscape: Boolean)
+        fun onSugBarPositionSaved(x: Float, y: Float)
+        fun onSugPanelPositionSaved(x: Float, y: Float)
         fun onSizeSaved(widthDp: Int, keyHeightDp: Int)
         fun onRequestHide()
         fun onTouchableBoundsChanged()
@@ -123,6 +126,7 @@ class FloatingKeyboardView(
     private var suggestions: List<String> = emptyList()
     private var recentEmojis: List<String> = emptyList()
     private var clipItems: List<ClipboardStore.ClipItem> = emptyList()
+    private var sugPanelDismissed: Boolean = false
 
     private var cachedBgPath: String = ""
     private var cachedBgModTime: Long = -1L
@@ -133,6 +137,16 @@ class FloatingKeyboardView(
     private val bgDimView: View
     private val panelContent: LinearLayout
     private val panelBorderOverlay: View
+
+    private val floatingSuggestionsBar: LinearLayout
+    private val floatingSuggestionsBarDragHandle: TextView
+    private val floatingSuggestionsBarRow: LinearLayout
+
+    private val floatingSuggestionsPanel: LinearLayout
+    private val floatingSuggestionsPanelHeader: LinearLayout
+    private val floatingSuggestionsPanelTitle: TextView
+    private val floatingSuggestionsPanelClose: TextView
+    private val floatingSuggestionsPanelBody: LinearLayout
 
     private val headerBar: LinearLayout
     private val utilityBar: LinearLayout
@@ -275,6 +289,108 @@ class FloatingKeyboardView(
 
         addView(floatingPanel, LayoutParams(dp(settings.widthDp), LayoutParams.WRAP_CONTENT))
 
+        // Independent Floating Word Suggestions Bar (draggable horizontal pill)
+        floatingSuggestionsBarDragHandle = TextView(context).apply {
+            text = "⋮⋮"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(4), dp(5), dp(4))
+        }
+        floatingSuggestionsBarRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val barScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            addView(floatingSuggestionsBarRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+        floatingSuggestionsBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER_VERTICAL
+            elevation = dp(12).toFloat()
+            setPadding(dp(4), dp(4), dp(6), dp(4))
+            visibility = View.GONE
+            isClickable = true
+            addView(floatingSuggestionsBarDragHandle, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+            addView(barScroll, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(30)))
+        }
+        setupFloatingOverlayDrag(
+            handle = floatingSuggestionsBarDragHandle,
+            target = floatingSuggestionsBar,
+            onPositionSaved = { x, y ->
+                settings = settings.copy(sugBarPosX = x, sugBarPosY = y)
+                listener.onSugBarPositionSaved(x, y)
+            },
+            onDoubleTapReset = {
+                settings = settings.copy(sugBarPosX = -1f, sugBarPosY = -1f)
+                listener.onSugBarPositionSaved(-1f, -1f)
+                positionFloatingSuggestionsBar()
+                listener.onTouchableBoundsChanged()
+            }
+        )
+        addView(floatingSuggestionsBar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+
+        // Independent Floating Word Suggestions Panel (draggable multi-row card)
+        floatingSuggestionsPanelTitle = TextView(context).apply {
+            text = "⋮⋮ Suggestions"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        floatingSuggestionsPanelClose = TextView(context).apply {
+            text = "✕"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(2), dp(4), dp(2))
+        }
+        floatingSuggestionsPanelHeader = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(1), dp(2), dp(4))
+            addView(floatingSuggestionsPanelTitle, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(floatingSuggestionsPanelClose, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        floatingSuggestionsPanelBody = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+        }
+        floatingSuggestionsPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            elevation = dp(12).toFloat()
+            setPadding(dp(6), dp(5), dp(6), dp(6))
+            visibility = View.GONE
+            isClickable = true
+            addView(floatingSuggestionsPanelHeader, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(floatingSuggestionsPanelBody, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+        floatingSuggestionsPanelClose.setOnClickListener {
+            performKeyFeedback(it)
+            sugPanelDismissed = true
+            floatingSuggestionsPanel.visibility = View.GONE
+            listener.onTouchableBoundsChanged()
+        }
+        setupFloatingOverlayDrag(
+            handle = floatingSuggestionsPanelTitle,
+            target = floatingSuggestionsPanel,
+            onPositionSaved = { x, y ->
+                settings = settings.copy(sugPanelPosX = x, sugPanelPosY = y)
+                listener.onSugPanelPositionSaved(x, y)
+            },
+            onDoubleTapReset = {
+                settings = settings.copy(sugPanelPosX = -1f, sugPanelPosY = -1f)
+                listener.onSugPanelPositionSaved(-1f, -1f)
+                positionFloatingSuggestionsPanel()
+                listener.onTouchableBoundsChanged()
+            }
+        )
+        addView(floatingSuggestionsPanel, LayoutParams(dp(168), LayoutParams.WRAP_CONTENT))
+
         // Collapsed handle (classic pill OR slim edge peek tab)
         collapsedPill = TextView(context).apply {
             text = "⌨  3×"
@@ -311,8 +427,10 @@ class FloatingKeyboardView(
             if (!hasPositionedOnce && width > 0 && height > 0 && floatingPanel.width > 0) {
                 hasPositionedOnce = true
                 applyStoredOrDefaultPosition()
+                positionFloatingSuggestionOverlays()
             } else if (width > 0 && height > 0) {
                 clampActiveViewIntoBounds()
+                positionFloatingSuggestionOverlays()
             }
             listener.onTouchableBoundsChanged()
         }
@@ -394,6 +512,11 @@ class FloatingKeyboardView(
 
         val alpha = (newSettings.opacityPercent / 100f).coerceIn(0.4f, 1.0f)
         floatingPanel.alpha = alpha
+        floatingSuggestionsBar.alpha = alpha
+        floatingSuggestionsPanel.alpha = alpha
+        if (forceReposition || newSettings.suggestionsFloatingPanelEnabled && !settings.suggestionsFloatingPanelEnabled) {
+            sugPanelDismissed = false
+        }
         applyToolbarPlacement(newSettings.bottomToolbar)
         updateCollapsedHandleAppearance()
 
@@ -402,6 +525,7 @@ class FloatingKeyboardView(
         if ((forceReposition || posReset) && width > 0 && height > 0) {
             post {
                 applyStoredOrDefaultPosition()
+                positionFloatingSuggestionOverlays()
                 listener.onTouchableBoundsChanged()
             }
         }
@@ -450,8 +574,12 @@ class FloatingKeyboardView(
         }
     }
 
+    fun resetFloatingSuggestionOverlays() {
+        sugPanelDismissed = false
+    }
+
     fun setSuggestions(words: List<String>) {
-        suggestions = words.take(3)
+        suggestions = words.take(9)
         rebuildSuggestionsBar()
     }
 
@@ -507,6 +635,16 @@ class FloatingKeyboardView(
         val activeView: View = if (isCollapsed) collapsedPill else floatingPanel
         if (activeView.visibility == View.VISIBLE && activeView.width > 0 && activeView.height > 0) {
             rects.add(viewWindowRect(activeView))
+        }
+        if (!isCollapsed && floatingSuggestionsBar.visibility == View.VISIBLE &&
+            floatingSuggestionsBar.width > 0 && floatingSuggestionsBar.height > 0
+        ) {
+            rects.add(viewWindowRect(floatingSuggestionsBar))
+        }
+        if (!isCollapsed && floatingSuggestionsPanel.visibility == View.VISIBLE &&
+            floatingSuggestionsPanel.width > 0 && floatingSuggestionsPanel.height > 0
+        ) {
+            rects.add(viewWindowRect(floatingSuggestionsPanel))
         }
         if (popupOverlay.visibility == View.VISIBLE && popupOverlay.width > 0 && popupOverlay.height > 0) {
             rects.add(viewWindowRect(popupOverlay))
@@ -582,6 +720,7 @@ class FloatingKeyboardView(
                         )
                         floatingPanel.x = pt.x
                         floatingPanel.y = pt.y
+                        positionFloatingSuggestionOverlays()
                     }
                     true
                 }
@@ -621,6 +760,7 @@ class FloatingKeyboardView(
                             .y(finalPt.y)
                             .setDuration(120L)
                             .withEndAction {
+                                positionFloatingSuggestionOverlays()
                                 listener.onPositionSaved(finalPt.x, finalPt.y, isLandscape())
                                 listener.onTouchableBoundsChanged()
                             }
@@ -1162,6 +1302,8 @@ class FloatingKeyboardView(
             collapsedPill.x = floatingPanel.x
             collapsedPill.y = floatingPanel.y
             floatingPanel.visibility = View.GONE
+            floatingSuggestionsBar.visibility = View.GONE
+            floatingSuggestionsPanel.visibility = View.GONE
             collapsedPill.visibility = View.VISIBLE
             updateCollapsedHandleAppearance()
             val pillTargetAlpha = collapsedPill.alpha
@@ -1191,6 +1333,7 @@ class FloatingKeyboardView(
             floatingPanel.animate().alpha(targetAlpha).scaleX(1f).scaleY(1f).setDuration(130L).start()
             post {
                 clampActiveViewIntoBounds()
+                rebuildSuggestionsBar()
                 listener.onTouchableBoundsChanged()
             }
         }
@@ -1206,6 +1349,7 @@ class FloatingKeyboardView(
             .x(targetX)
             .setDuration(160L)
             .withEndAction {
+                positionFloatingSuggestionOverlays()
                 listener.onPositionSaved(targetX, floatingPanel.y, isLandscape())
                 listener.onTouchableBoundsChanged()
             }
@@ -1318,36 +1462,310 @@ class FloatingKeyboardView(
     }
 
     private fun rebuildSuggestionsBar() {
-        val show = settings.suggestionsEnabled && activeDrawer == ActiveDrawer.KEYS && suggestions.isNotEmpty()
-        suggestionsBar.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
+        val showInline = settings.suggestionsEnabled && activeDrawer == ActiveDrawer.KEYS && suggestions.isNotEmpty()
+        suggestionsBar.visibility = if (showInline) View.VISIBLE else View.GONE
+        if (showInline) {
+            val palette = activePalette()
+            suggestionsBar.removeAllViews()
+            val padded = List(3) { idx -> suggestions.getOrNull(idx).orEmpty() }
+            padded.forEachIndexed { idx, word ->
+                val tv = TextView(context).apply {
+                    text = word
+                    setTextColor(if (idx == 0) palette.handleColor else palette.keyText)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    setTypeface(typeface, if (idx == 0) Typeface.BOLD else Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(dp(4), 0, dp(4), 0)
+                    background = roundedRect(palette.keySecondaryBg, Color.TRANSPARENT, 0, dp(8))
+                    isClickable = word.isNotEmpty()
+                    if (word.isNotEmpty()) {
+                        setOnClickListener {
+                            performKeyFeedback(this)
+                            listener.onSuggestionClicked(word)
+                        }
+                    }
+                }
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx < 2) marginEnd = dp(3)
+                }
+                suggestionsBar.addView(tv, lp)
+            }
+        }
+
+        rebuildFloatingSuggestionsBar()
+        rebuildFloatingSuggestionsPanel()
+    }
+
+    private fun rebuildFloatingSuggestionsBar() {
+        val show = settings.suggestionsFloatingBarEnabled &&
+            !isCollapsed &&
+            activeDrawer == ActiveDrawer.KEYS &&
+            suggestions.isNotEmpty()
+        val wasVisible = floatingSuggestionsBar.visibility == View.VISIBLE
+        floatingSuggestionsBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) {
+            if (wasVisible) listener.onTouchableBoundsChanged()
+            return
+        }
 
         val palette = activePalette()
-        suggestionsBar.removeAllViews()
-        val padded = List(3) { idx -> suggestions.getOrNull(idx).orEmpty() }
-        padded.forEachIndexed { idx, word ->
-            val tv = TextView(context).apply {
+        floatingSuggestionsBar.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(16))
+        floatingSuggestionsBarDragHandle.setTextColor(palette.keySubText)
+        floatingSuggestionsBarRow.removeAllViews()
+
+        val items = suggestions.take(6)
+        items.forEachIndexed { idx, word ->
+            val chip = TextView(context).apply {
                 text = word
-                setTextColor(if (idx == 0) palette.handleColor else palette.keyText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setTypeface(typeface, if (idx == 0) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (idx == 0) palette.accentText else palette.keyText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = resolveKeyTypeface(idx == 0 || settings.boldKeys)
                 gravity = Gravity.CENTER
                 maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(dp(4), 0, dp(4), 0)
-                background = roundedRect(palette.keySecondaryBg, Color.TRANSPARENT, 0, dp(8))
-                isClickable = word.isNotEmpty()
-                if (word.isNotEmpty()) {
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = roundedRect(
+                    if (idx == 0) palette.keyAccentBg else palette.keySecondaryBg,
+                    Color.TRANSPARENT,
+                    0,
+                    dp(12)
+                )
+                setOnClickListener {
+                    performKeyFeedback(this)
+                    listener.onSuggestionClicked(word)
+                }
+            }
+            floatingSuggestionsBarRow.addView(
+                chip,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    if (idx < items.lastIndex) marginEnd = dp(5)
+                }
+            )
+        }
+
+        post {
+            positionFloatingSuggestionsBar()
+            listener.onTouchableBoundsChanged()
+        }
+    }
+
+    private fun rebuildFloatingSuggestionsPanel() {
+        val show = settings.suggestionsFloatingPanelEnabled &&
+            !isCollapsed &&
+            !sugPanelDismissed &&
+            activeDrawer == ActiveDrawer.KEYS &&
+            suggestions.isNotEmpty()
+        val wasVisible = floatingSuggestionsPanel.visibility == View.VISIBLE
+        floatingSuggestionsPanel.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) {
+            if (wasVisible) listener.onTouchableBoundsChanged()
+            return
+        }
+
+        val palette = activePalette()
+        floatingSuggestionsPanel.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(16))
+        floatingSuggestionsPanelTitle.text = if (settings.language == KeyboardLanguage.ARABIC) "⋮⋮ الاقتراحات" else "⋮⋮ Suggestions"
+        floatingSuggestionsPanelTitle.setTextColor(palette.handleColor)
+        floatingSuggestionsPanelClose.setTextColor(palette.keySubText)
+        floatingSuggestionsPanelBody.removeAllViews()
+
+        val items = suggestions.take(9)
+        // Featured top suggestion spanning full width
+        val topWord = items.first()
+        val featuredBtn = TextView(context).apply {
+            text = topWord
+            setTextColor(palette.accentText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = resolveKeyTypeface(true)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = roundedRect(palette.keyAccentBg, Color.TRANSPARENT, 0, dp(10))
+            setOnClickListener {
+                performKeyFeedback(this)
+                listener.onSuggestionClicked(topWord)
+            }
+        }
+        floatingSuggestionsPanelBody.addView(
+            featuredBtn,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+
+        // Remaining up to 8 suggestions in a clean 2-column grid
+        val rest = items.drop(1)
+        rest.chunked(2).forEach { pair ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = LAYOUT_DIRECTION_LTR
+            }
+            pair.forEachIndexed { idx, word ->
+                val cell = TextView(context).apply {
+                    text = word
+                    setTextColor(palette.keyText)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = resolveKeyTypeface(settings.boldKeys)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(dp(5), dp(6), dp(5), dp(6))
+                    background = roundedRect(palette.keySecondaryBg, palette.panelStroke, dp(1) / 2, dp(9))
                     setOnClickListener {
                         performKeyFeedback(this)
                         listener.onSuggestionClicked(word)
                     }
                 }
+                row.addView(
+                    cell,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (idx == 0 && pair.size == 2) marginEnd = dp(4)
+                    }
+                )
             }
-            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                if (idx < 2) marginEnd = dp(3)
+            floatingSuggestionsPanelBody.addView(
+                row,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(4)
+                }
+            )
+        }
+
+        post {
+            positionFloatingSuggestionsPanel()
+            listener.onTouchableBoundsChanged()
+        }
+    }
+
+    private fun positionFloatingSuggestionOverlays() {
+        positionFloatingSuggestionsBar()
+        positionFloatingSuggestionsPanel()
+    }
+
+    private fun positionFloatingSuggestionsBar() {
+        if (width <= 0 || height <= 0 || floatingSuggestionsBar.visibility != View.VISIBLE) return
+        val maxW = (width - dp(16)).coerceAtLeast(dp(120)).coerceAtMost(dp(340))
+        floatingSuggestionsBar.measure(
+            MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST)
+        )
+        val barW = floatingSuggestionsBar.measuredWidth.coerceAtMost(maxW)
+        val barH = floatingSuggestionsBar.measuredHeight
+        if (barW <= 0 || barH <= 0) return
+
+        val desiredX: Float
+        val desiredY: Float
+        if (settings.sugBarPosX >= 0f && settings.sugBarPosY >= 0f) {
+            desiredX = settings.sugBarPosX
+            desiredY = settings.sugBarPosY
+        } else {
+            desiredX = floatingPanel.x + (floatingPanel.width - barW) / 2f
+            val aboveY = floatingPanel.y - barH - dp(8)
+            desiredY = if (aboveY >= dp(8)) aboveY else floatingPanel.y + floatingPanel.height + dp(8)
+        }
+        val pt = FloatingPositioner.clamp(desiredX, desiredY, barW, barH, width, height, dp(8))
+        floatingSuggestionsBar.x = pt.x
+        floatingSuggestionsBar.y = pt.y
+    }
+
+    private fun positionFloatingSuggestionsPanel() {
+        if (width <= 0 || height <= 0 || floatingSuggestionsPanel.visibility != View.VISIBLE) return
+        floatingSuggestionsPanel.measure(
+            MeasureSpec.makeMeasureSpec(dp(168), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST)
+        )
+        val panelW = floatingSuggestionsPanel.measuredWidth
+        val panelH = floatingSuggestionsPanel.measuredHeight
+        if (panelW <= 0 || panelH <= 0) return
+
+        val desiredX: Float
+        val desiredY: Float
+        if (settings.sugPanelPosX >= 0f && settings.sugPanelPosY >= 0f) {
+            desiredX = settings.sugPanelPosX
+            desiredY = settings.sugPanelPosY
+        } else {
+            val kbCenterX = floatingPanel.x + floatingPanel.width / 2f
+            desiredX = if (kbCenterX >= width / 2f) {
+                floatingPanel.x - panelW - dp(8)
+            } else {
+                floatingPanel.x + floatingPanel.width + dp(8)
             }
-            suggestionsBar.addView(tv, lp)
+            desiredY = floatingPanel.y + dp(12)
+        }
+        val pt = FloatingPositioner.clamp(desiredX, desiredY, panelW, panelH, width, height, dp(8))
+        floatingSuggestionsPanel.x = pt.x
+        floatingSuggestionsPanel.y = pt.y
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupFloatingOverlayDrag(
+        handle: View,
+        target: View,
+        onPositionSaved: (Float, Float) -> Unit,
+        onDoubleTapReset: () -> Unit
+    ) {
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0f
+        var startY = 0f
+        var dragging = false
+        var lastTapMs = 0L
+
+        handle.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dismissPopup()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = target.x
+                    startY = target.y
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
+                    if (dragging) {
+                        val pt = FloatingPositioner.clamp(
+                            x = startX + dx,
+                            y = startY + dy,
+                            panelWidth = target.width,
+                            panelHeight = target.height,
+                            containerWidth = width,
+                            containerHeight = height,
+                            marginPx = dp(6)
+                        )
+                        target.x = pt.x
+                        target.y = pt.y
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        val pt = FloatingPositioner.clamp(
+                            target.x, target.y,
+                            target.width, target.height,
+                            width, height, dp(6)
+                        )
+                        target.x = pt.x
+                        target.y = pt.y
+                        onPositionSaved(pt.x, pt.y)
+                        listener.onTouchableBoundsChanged()
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastTapMs < 320L) {
+                            performKeyFeedback(handle)
+                            onDoubleTapReset()
+                            lastTapMs = 0L
+                        } else {
+                            lastTapMs = now
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
         }
     }
 

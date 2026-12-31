@@ -158,6 +158,7 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         if (!isIncognitoMode && !isPasswordInput) captureSystemClipboard()
 
         val view = floatingView ?: return
+        view.resetFloatingSuggestionOverlays()
         view.applySettings(preferences.load())
         view.setEnterIcon(resolveEnterIcon(info))
         view.setClipboardItems(clipboardStore.getAllSorted())
@@ -651,6 +652,14 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
         preferences.savePosition(x, y, isLandscape)
     }
 
+    override fun onSugBarPositionSaved(x: Float, y: Float) {
+        preferences.saveSugBarPosition(x, y)
+    }
+
+    override fun onSugPanelPositionSaved(x: Float, y: Float) {
+        preferences.saveSugPanelPosition(x, y)
+    }
+
     override fun onSizeSaved(widthDp: Int, keyHeightDp: Int) {
         preferences.saveWidthDp(widthDp)
         preferences.saveKeyHeightDp(keyHeightDp)
@@ -706,19 +715,20 @@ class FloatCol3InputMethodService : InputMethodService(), FloatingKeyboardView.L
     private fun refreshSuggestions() {
         val view = floatingView ?: return
         val settings = view.currentSettings()
-        if (!settings.suggestionsEnabled || isPasswordInput) {
+        if (!settings.anySuggestionsEnabled() || isPasswordInput) {
             view.setSuggestions(emptyList())
             return
         }
+        val maxCount = settings.maxSuggestionCount().coerceAtLeast(3)
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)
-        val shortcutMatches = TextShortcutEngine.findPrefixSuggestions(before, settings.textShortcuts, limit = 1)
+        val shortcutMatches = TextShortcutEngine.findPrefixSuggestions(before, settings.textShortcuts, limit = 2)
         val prefix = suggestionEngine.extractCurrentWord(before)
         val wordSuggestions = if (isIncognitoMode) {
-            WordSuggestionEngine().suggest(prefix, view.currentLanguage(), limit = 3)
+            WordSuggestionEngine().suggest(prefix, view.currentLanguage(), limit = maxCount)
         } else {
-            suggestionEngine.suggest(prefix, view.currentLanguage(), limit = 3)
+            suggestionEngine.suggest(prefix, view.currentLanguage(), limit = maxCount)
         }
-        view.setSuggestions((shortcutMatches + wordSuggestions).distinct().take(3))
+        view.setSuggestions((shortcutMatches + wordSuggestions).distinct().take(maxCount))
     }
 
     private fun learnCurrentWordIfAllowed() {

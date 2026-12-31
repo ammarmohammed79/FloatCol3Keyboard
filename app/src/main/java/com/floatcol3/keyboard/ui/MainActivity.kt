@@ -429,6 +429,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.swSuggestions.setOnCheckedChangeListener { _, isChecked -> preferences.saveSuggestionsEnabled(isChecked) }
+        binding.swSuggestionsFloatingBar.setOnCheckedChangeListener { _, isChecked -> preferences.saveSuggestionsFloatingBarEnabled(isChecked) }
+        binding.swSuggestionsFloatingPanel.setOnCheckedChangeListener { _, isChecked -> preferences.saveSuggestionsFloatingPanelEnabled(isChecked) }
         binding.swEmoji.setOnCheckedChangeListener { _, isChecked ->
             preferences.saveEmojiEnabled(isChecked)
             if (!updatingToolbarChips) {
@@ -656,6 +658,8 @@ class MainActivity : AppCompatActivity() {
         val current = preferences.load()
 
         binding.swSuggestions.isChecked = current.suggestionsEnabled
+        binding.swSuggestionsFloatingBar.isChecked = current.suggestionsFloatingBarEnabled
+        binding.swSuggestionsFloatingPanel.isChecked = current.suggestionsFloatingPanelEnabled
         binding.swEmoji.isChecked = current.emojiEnabled
         binding.swDoubleSpace.isChecked = current.doubleSpacePeriod
         binding.swAutoCaps.isChecked = current.autoCaps

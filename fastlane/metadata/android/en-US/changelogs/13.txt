@@ -1,0 +1,5 @@
+v1.9.0 — Floating Word Suggestions Bar & Floating Panel:
+• Added "Show Word Suggestions in Floating Bar" — an independently draggable, horizontally scrollable floating bar displaying up to 6 full-width suggestions (double-tap grip to auto-dock above the keyboard)
+• Added "Show Word Suggestions in Floating Panel" — an independently draggable multi-row floating card automatically side-docking beside the keyboard with up to 9 suggestions at a glance (featured top word + 2-column grid, one-tap dismiss, double-tap reset)
+• Saved independent positions for both floating suggestion overlays (restored by Reset Floating Position) and included both toggles in JSON backup export/import
+• Automatically matches active keyboard theme, opacity, bold font setting, collapse state, and password-field privacy protection

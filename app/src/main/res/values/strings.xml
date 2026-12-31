@@ -73,7 +73,9 @@
     <string name="setting_snap">Snap to Screen Edges</string>
 
     <string name="features_title">Smart Features (Optional)</string>
-    <string name="setting_suggestions">Show Word Suggestions Bar (3 Words)</string>
+    <string name="setting_suggestions">Show Word Suggestions Bar (Inside Keyboard)</string>
+    <string name="setting_suggestions_floating_bar">Show Word Suggestions in Floating Bar</string>
+    <string name="setting_suggestions_floating_panel">Show Word Suggestions in Floating Panel</string>
     <string name="setting_emoji">Show Built-in Emoji Button &amp; Panel</string>
     <string name="setting_auto_return_sym">Auto-Return from 123 on Space</string>
     <string name="setting_flick_up">Flick-Up Key for Instant Secondary Char</string>

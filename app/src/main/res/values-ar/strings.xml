@@ -73,7 +73,9 @@
     <string name="setting_snap">التثبيت المغناطيسي على حواف الشاشة</string>
 
     <string name="features_title">الميزات الذكية (اختيارية التفعيل)</string>
-    <string name="setting_suggestions">إظهار شريط اقتراحات الكلمات (3 كلمات)</string>
+    <string name="setting_suggestions">إظهار شريط اقتراحات الكلمات (داخل الكيبورد)</string>
+    <string name="setting_suggestions_floating_bar">إظهار اقتراحات الكلمات في شريط عائم (Floating Bar)</string>
+    <string name="setting_suggestions_floating_panel">إظهار اقتراحات الكلمات في لوحة عائمة (Floating Panel)</string>
     <string name="setting_emoji">إظهار زر ولوحة الإيموجي</string>
     <string name="setting_auto_return_sym">العودة التلقائية للحروف من 123 بعد المسافة</string>
     <string name="setting_flick_up">السحب لأعلى لكتابة الحرف الثانوي فوراً</string>

@@ -254,4 +254,31 @@ class KeyboardLayoutsTest {
         assertTrue("ㅒ" in shifted)
         assertTrue("ㅖ" in shifted)
     }
+
+    @Test
+    fun floatingSuggestionsModesComputeCorrectLimits() {
+        val none = com.floatcol3.keyboard.model.KeyboardSettings(
+            suggestionsEnabled = false,
+            suggestionsFloatingBarEnabled = false,
+            suggestionsFloatingPanelEnabled = false
+        )
+        assertEquals(false, none.anySuggestionsEnabled())
+        assertEquals(0, none.maxSuggestionCount())
+
+        val inlineOnly = none.copy(suggestionsEnabled = true)
+        assertTrue(inlineOnly.anySuggestionsEnabled())
+        assertEquals(3, inlineOnly.maxSuggestionCount())
+
+        val floatingBar = none.copy(suggestionsFloatingBarEnabled = true)
+        assertTrue(floatingBar.anySuggestionsEnabled())
+        assertEquals(6, floatingBar.maxSuggestionCount())
+
+        val floatingPanel = none.copy(suggestionsFloatingPanelEnabled = true)
+        assertTrue(floatingPanel.anySuggestionsEnabled())
+        assertEquals(9, floatingPanel.maxSuggestionCount())
+
+        val engine = com.floatcol3.keyboard.engine.WordSuggestionEngine()
+        assertEquals(9, engine.suggest("", KeyboardLanguage.ARABIC, limit = 9).size)
+        assertEquals(6, engine.suggest("", KeyboardLanguage.ENGLISH, limit = 6).size)
+    }
 }

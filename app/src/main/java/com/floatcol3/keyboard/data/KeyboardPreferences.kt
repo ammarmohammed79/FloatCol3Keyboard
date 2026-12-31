@@ -62,6 +62,8 @@ class KeyboardPreferences(context: Context) {
             snapToEdges = prefs.getBoolean(KEY_SNAP, true),
             emojiEnabled = prefs.getBoolean(KEY_EMOJI_ENABLED, true),
             suggestionsEnabled = prefs.getBoolean(KEY_SUGGESTIONS_ENABLED, true),
+            suggestionsFloatingBarEnabled = prefs.getBoolean(KEY_SUGGESTIONS_FLOATING_BAR, false),
+            suggestionsFloatingPanelEnabled = prefs.getBoolean(KEY_SUGGESTIONS_FLOATING_PANEL, false),
             autoReturnFromSymbols = prefs.getBoolean(KEY_AUTO_RETURN_SYM, true),
             autoExpandShortcuts = prefs.getBoolean(KEY_AUTO_EXPAND_SHORTCUTS, true),
             showClipboardBtn = prefs.getBoolean(KEY_SHOW_CLIPBOARD, true),
@@ -79,6 +81,10 @@ class KeyboardPreferences(context: Context) {
             posY = prefs.getFloat(KEY_POS_Y, -1f),
             landPosX = prefs.getFloat(KEY_LAND_POS_X, -1f),
             landPosY = prefs.getFloat(KEY_LAND_POS_Y, -1f),
+            sugBarPosX = prefs.getFloat(KEY_SUG_BAR_POS_X, -1f),
+            sugBarPosY = prefs.getFloat(KEY_SUG_BAR_POS_Y, -1f),
+            sugPanelPosX = prefs.getFloat(KEY_SUG_PANEL_POS_X, -1f),
+            sugPanelPosY = prefs.getFloat(KEY_SUG_PANEL_POS_Y, -1f),
             customKeys = loadCustomKeys(),
             textShortcuts = loadTextShortcuts()
         )
@@ -156,6 +162,8 @@ class KeyboardPreferences(context: Context) {
     fun saveSnapToEdges(enabled: Boolean) = prefs.edit().putBoolean(KEY_SNAP, enabled).apply()
     fun saveEmojiEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_EMOJI_ENABLED, enabled).apply()
     fun saveSuggestionsEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SUGGESTIONS_ENABLED, enabled).apply()
+    fun saveSuggestionsFloatingBarEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SUGGESTIONS_FLOATING_BAR, enabled).apply()
+    fun saveSuggestionsFloatingPanelEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SUGGESTIONS_FLOATING_PANEL, enabled).apply()
     fun saveAutoReturnFromSymbols(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_RETURN_SYM, enabled).apply()
     fun saveAutoExpandShortcuts(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_EXPAND_SHORTCUTS, enabled).apply()
 
@@ -196,12 +204,24 @@ class KeyboardPreferences(context: Context) {
         }
     }
 
+    fun saveSugBarPosition(x: Float, y: Float) {
+        prefs.edit().putFloat(KEY_SUG_BAR_POS_X, x).putFloat(KEY_SUG_BAR_POS_Y, y).apply()
+    }
+
+    fun saveSugPanelPosition(x: Float, y: Float) {
+        prefs.edit().putFloat(KEY_SUG_PANEL_POS_X, x).putFloat(KEY_SUG_PANEL_POS_Y, y).apply()
+    }
+
     fun resetPosition() {
         prefs.edit()
             .putFloat(KEY_POS_X, -1f)
             .putFloat(KEY_POS_Y, -1f)
             .putFloat(KEY_LAND_POS_X, -1f)
             .putFloat(KEY_LAND_POS_Y, -1f)
+            .putFloat(KEY_SUG_BAR_POS_X, -1f)
+            .putFloat(KEY_SUG_BAR_POS_Y, -1f)
+            .putFloat(KEY_SUG_PANEL_POS_X, -1f)
+            .putFloat(KEY_SUG_PANEL_POS_Y, -1f)
             .apply()
     }
 
@@ -394,6 +414,8 @@ class KeyboardPreferences(context: Context) {
         root.put("snapToEdges", s.snapToEdges)
         root.put("emojiEnabled", s.emojiEnabled)
         root.put("suggestionsEnabled", s.suggestionsEnabled)
+        root.put("suggestionsFloatingBarEnabled", s.suggestionsFloatingBarEnabled)
+        root.put("suggestionsFloatingPanelEnabled", s.suggestionsFloatingPanelEnabled)
         root.put("autoReturnFromSymbols", s.autoReturnFromSymbols)
         root.put("autoExpandShortcuts", s.autoExpandShortcuts)
         root.put("showClipboardBtn", s.showClipboardBtn)
@@ -446,6 +468,8 @@ class KeyboardPreferences(context: Context) {
         if (root.has("snapToEdges")) ed.putBoolean(KEY_SNAP, root.getBoolean("snapToEdges"))
         if (root.has("emojiEnabled")) ed.putBoolean(KEY_EMOJI_ENABLED, root.getBoolean("emojiEnabled"))
         if (root.has("suggestionsEnabled")) ed.putBoolean(KEY_SUGGESTIONS_ENABLED, root.getBoolean("suggestionsEnabled"))
+        if (root.has("suggestionsFloatingBarEnabled")) ed.putBoolean(KEY_SUGGESTIONS_FLOATING_BAR, root.getBoolean("suggestionsFloatingBarEnabled"))
+        if (root.has("suggestionsFloatingPanelEnabled")) ed.putBoolean(KEY_SUGGESTIONS_FLOATING_PANEL, root.getBoolean("suggestionsFloatingPanelEnabled"))
         if (root.has("autoReturnFromSymbols")) ed.putBoolean(KEY_AUTO_RETURN_SYM, root.getBoolean("autoReturnFromSymbols"))
         if (root.has("autoExpandShortcuts")) ed.putBoolean(KEY_AUTO_EXPAND_SHORTCUTS, root.getBoolean("autoExpandShortcuts"))
         if (root.has("showClipboardBtn")) ed.putBoolean(KEY_SHOW_CLIPBOARD, root.getBoolean("showClipboardBtn"))
@@ -558,6 +582,8 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_SNAP = "snap_to_edges"
         private const val KEY_EMOJI_ENABLED = "emoji_enabled"
         private const val KEY_SUGGESTIONS_ENABLED = "suggestions_enabled"
+        private const val KEY_SUGGESTIONS_FLOATING_BAR = "suggestions_floating_bar_enabled"
+        private const val KEY_SUGGESTIONS_FLOATING_PANEL = "suggestions_floating_panel_enabled"
         private const val KEY_AUTO_RETURN_SYM = "auto_return_symbols"
         private const val KEY_AUTO_EXPAND_SHORTCUTS = "auto_expand_shortcuts"
         private const val KEY_SHOW_CLIPBOARD = "show_clipboard_btn"
@@ -575,6 +601,10 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_POS_Y = "pos_y"
         private const val KEY_LAND_POS_X = "land_pos_x"
         private const val KEY_LAND_POS_Y = "land_pos_y"
+        private const val KEY_SUG_BAR_POS_X = "sug_bar_pos_x"
+        private const val KEY_SUG_BAR_POS_Y = "sug_bar_pos_y"
+        private const val KEY_SUG_PANEL_POS_X = "sug_panel_pos_x"
+        private const val KEY_SUG_PANEL_POS_Y = "sug_panel_pos_y"
         private const val KEY_CUSTOM_KEYS = "custom_keys_json"
         private const val KEY_SHORTCUTS_JSON = "text_shortcuts_json"
         private const val KEY_CLIPBOARD_JSON = "clipboard_items_json"

@@ -59,6 +59,7 @@ import com.floatcol3.keyboard.model.ShiftState
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.io.FileOutputStream
@@ -133,6 +134,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -142,10 +144,33 @@ class MainActivity : AppCompatActivity() {
         preferences = KeyboardPreferences(this)
         populateLanguageChips()
         populateEditorPageChips()
+        setupDisclosureSections()
         setupButtons()
         setupListeners()
         syncUiFromPreferences()
         handleMicIntentIfNeeded(intent)
+    }
+
+    /**
+     * Progressive Disclosure: keep secondary heavy tools neatly collapsed until tapped
+     * for clean Negative Space and effortless scanning.
+     */
+    private fun setupDisclosureSections() {
+        bindDisclosure(binding.headerKeyEditor, binding.chevronKeyEditor, binding.bodyKeyEditor, initiallyExpanded = false)
+        bindDisclosure(binding.headerShortcuts, binding.chevronShortcuts, binding.bodyShortcuts, initiallyExpanded = false)
+        bindDisclosure(binding.headerStats, binding.chevronStats, binding.bodyStats, initiallyExpanded = false)
+        bindDisclosure(binding.headerBackup, binding.chevronBackup, binding.bodyBackup, initiallyExpanded = false)
+    }
+
+    private fun bindDisclosure(header: View, chevron: View, body: View, initiallyExpanded: Boolean) {
+        var expanded = initiallyExpanded
+        body.visibility = if (expanded) View.VISIBLE else View.GONE
+        chevron.rotation = if (expanded) 0f else -90f
+        header.setOnClickListener {
+            expanded = !expanded
+            body.visibility = if (expanded) View.VISIBLE else View.GONE
+            chevron.animate().rotation(if (expanded) 0f else -90f).setDuration(180L).start()
+        }
     }
 
     private fun populateLanguageChips() {
@@ -449,6 +474,7 @@ class MainActivity : AppCompatActivity() {
         binding.swSound.setOnCheckedChangeListener { _, isChecked -> preferences.saveSoundEnabled(isChecked) }
         binding.swFlickUp.setOnCheckedChangeListener { _, isChecked -> preferences.saveFlickUpEnabled(isChecked) }
         binding.swShowSecondaryHints.setOnCheckedChangeListener { _, isChecked -> preferences.saveShowSecondaryHints(isChecked) }
+        binding.swExpressiveAnimations.setOnCheckedChangeListener { _, isChecked -> preferences.saveExpressiveAnimations(isChecked) }
         binding.swSwipeDownCollapse.setOnCheckedChangeListener { _, isChecked -> preferences.saveSwipeDownCollapse(isChecked) }
         binding.swBottomToolbar.setOnCheckedChangeListener { _, isChecked -> preferences.saveBottomToolbar(isChecked) }
         binding.swEdgePeek.setOnCheckedChangeListener { _, isChecked -> preferences.saveEdgePeekCollapsed(isChecked) }
@@ -542,6 +568,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.chipAmber -> KeyboardTheme.AMBER
                 R.id.chipPurple -> KeyboardTheme.PURPLE
                 R.id.chipCyber -> KeyboardTheme.CYBER
+                R.id.chipDynamic -> KeyboardTheme.DYNAMIC
                 else -> KeyboardTheme.SLATE
             }
             updatingThemeChips = true
@@ -668,6 +695,7 @@ class MainActivity : AppCompatActivity() {
         binding.swSound.isChecked = current.soundEnabled
         binding.swFlickUp.isChecked = current.flickUpEnabled
         binding.swShowSecondaryHints.isChecked = current.showSecondaryHints
+        binding.swExpressiveAnimations.isChecked = current.expressiveAnimations
         binding.swSwipeDownCollapse.isChecked = current.swipeDownCollapse
         binding.swBottomToolbar.isChecked = current.bottomToolbar
         binding.swEdgePeek.isChecked = current.edgePeekCollapsed
@@ -715,6 +743,7 @@ class MainActivity : AppCompatActivity() {
             KeyboardTheme.AMBER -> binding.cgDarkThemes.check(R.id.chipAmber)
             KeyboardTheme.PURPLE -> binding.cgDarkThemes.check(R.id.chipPurple)
             KeyboardTheme.CYBER -> binding.cgDarkThemes.check(R.id.chipCyber)
+            KeyboardTheme.DYNAMIC -> binding.cgDarkThemes.check(R.id.chipDynamic)
             KeyboardTheme.CUSTOM -> binding.cgDarkThemes.check(R.id.chipCustom)
         }
         updatingThemeChips = false
@@ -875,6 +904,7 @@ class MainActivity : AppCompatActivity() {
             KeyboardTheme.AMBER -> R.string.theme_amber
             KeyboardTheme.PURPLE -> R.string.theme_purple
             KeyboardTheme.CYBER -> R.string.theme_cyber
+            KeyboardTheme.DYNAMIC -> R.string.theme_dynamic
             KeyboardTheme.CUSTOM -> R.string.theme_custom
         }
     )
@@ -1012,7 +1042,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderKeyEditorGrid() {
         val settings = preferences.load()
         val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val palette = settings.resolvePalette(isNight)
+        val palette = DynamicPaletteResolver.resolve(this, settings, isNight)
         val grid = binding.llKeyEditorGrid
         grid.removeAllViews()
 

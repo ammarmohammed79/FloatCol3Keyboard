@@ -1,13 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_primary">#38BDF8</color>
-    <color name="brand_primary_dark">#0284C7</color>
-    <color name="brand_surface">#0F172A</color>
-    <color name="brand_card">#1E293B</color>
-    <color name="brand_stroke">#334155</color>
-    <color name="brand_on_surface">#F8FAFC</color>
-    <color name="brand_muted">#94A3B8</color>
-    <color name="status_ok">#22C55E</color>
-    <color name="status_warn">#F59E0B</color>
+    <!-- Material 3 Expressive Light Solid Colour System (Surface Hierarchy L0 -> L3) -->
+    <color name="brand_primary">#1D4ED8</color>
+    <color name="brand_primary_dark">#1E40AF</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_primary_container">#DBEAFE</color>
+    <color name="brand_on_primary_container">#1E3A8A</color>
+
+    <!-- Solid Surface Hierarchy: L0 Canvas -> L1 Card -> L2 Inset/Pill -> L3 High -->
+    <color name="brand_surface">#F4F6FA</color>
+    <color name="brand_card">#FFFFFF</color>
+    <color name="brand_surface_med">#EBF0F8</color>
+    <color name="brand_surface_high">#E1E8F5</color>
+    <color name="brand_stroke">#D4DCEB</color>
+
+    <!-- WCAG AA+ Typography Contrast Tokens -->
+    <color name="brand_on_surface">#0F172A</color>
+    <color name="brand_muted">#475569</color>
+
+    <color name="status_ok">#15803D</color>
+    <color name="status_warn">#B45309</color>
     <color name="ic_launcher_bg">#EDE9FE</color>
 </resources>

@@ -1,0 +1,6 @@
+v2.0.0 — Material 3 Expressive Full Redesign:
+• Solid Colour System & WCAG AA+ Contrast: Upgraded all 16 built-in themes (8 Light + 8 Dark) to pure solid tonal palettes with verified >= 4.5:1 text & accent contrast
+• Material You Dynamic Color (Android 12+): Added "Material You (Dynamic)" keyboard theme extracting live system wallpaper tonal roles, plus DayNight DynamicColors in the Settings app
+• Material 3 Expressive Motion & Shape Morphing: Added OvershootInterpolator spring physics on keypresses, popups, and expand/collapse transitions, plus dynamic rounded-to-pill key corner morphing on press (toggleable in Settings)
+• 8-Point Grid, Surface Hierarchy (L0-L5) & Component Consistency: Unified 24dp Extra-Large containers, full-pill 24dp buttons & mode chips, L2 floating utility capsule, and strict 8dp/16dp spacing tokens
+• Fitts's Law Ergonomics, Optical Alignment & Progressive Disclosure: Generous >= 44dp bottom action row with full-pill primary Enter CTA, optical icon alignment, expressive Hero header, and collapsible Progressive Disclosure cards in Settings (Key Editor, Shortcuts, Local Stats, Backup)

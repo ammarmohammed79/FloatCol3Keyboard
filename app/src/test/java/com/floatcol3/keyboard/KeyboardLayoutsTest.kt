@@ -145,15 +145,27 @@ class KeyboardLayoutsTest {
     }
 
     @Test
-    fun seventeenThemesAndFiveKeyShapesAreUniqueAndResolvable() {
-        assertEquals(17, KeyboardTheme.entries.size)
-        assertEquals(17, KeyboardTheme.entries.map { it.key }.toSet().size)
-        val builtInLightCount = KeyboardTheme.entries.count { it != KeyboardTheme.CUSTOM && it.isLight }
-        val builtInDarkCount = KeyboardTheme.entries.count { it != KeyboardTheme.CUSTOM && !it.isLight }
+    fun eighteenThemesAndFiveKeyShapesAreUniqueAndResolvable() {
+        assertEquals(18, KeyboardTheme.entries.size)
+        assertEquals(18, KeyboardTheme.entries.map { it.key }.toSet().size)
+        val builtIn = KeyboardTheme.entries.filter { it != KeyboardTheme.CUSTOM && it != KeyboardTheme.DYNAMIC }
+        val builtInLightCount = builtIn.count { it.isLight }
+        val builtInDarkCount = builtIn.count { !it.isLight }
         assertEquals(8, builtInLightCount)
         assertEquals(8, builtInDarkCount)
         for (t in KeyboardTheme.entries) {
             assertEquals(t, KeyboardTheme.fromKey(t.key))
+        }
+
+        // Verify Solid Colour System (opaque surfaces), Surface Hierarchy, and WCAG AA+ (>= 4.5) contrast
+        for (t in builtIn) {
+            val p = t.palette
+            assertEquals("Solid panelBg alpha must be 0xFF for $t", 0xFF, (p.panelBg ushr 24) and 0xFF)
+            assertTrue("Surface hierarchy requires distinct panelBg and keyNormalBg for $t", p.panelBg != p.keyNormalBg)
+            val keyContrast = com.floatcol3.keyboard.model.KeyboardSettings.contrastRatio(p.keyText, p.keyNormalBg)
+            assertTrue("Key text contrast ($keyContrast) < 4.5 for $t", keyContrast >= 4.5)
+            val accentContrast = com.floatcol3.keyboard.model.KeyboardSettings.contrastRatio(p.accentText, p.keyAccentBg)
+            assertTrue("Accent text contrast ($accentContrast) < 4.5 for $t", accentContrast >= 4.5)
         }
 
         val customLight = com.floatcol3.keyboard.model.KeyboardSettings(

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Expressive Dark Solid Colour System (Surface Hierarchy L0 -> L3) -->
+    <color name="brand_primary">#60A5FA</color>
+    <color name="brand_primary_dark">#3B82F6</color>
+    <color name="brand_on_primary">#06213F</color>
+    <color name="brand_primary_container">#1E3A8A</color>
+    <color name="brand_on_primary_container">#DBEAFE</color>
+
+    <!-- Solid Surface Hierarchy: L0 Canvas -> L1 Card -> L2 Inset/Pill -> L3 High -->
+    <color name="brand_surface">#0D1119</color>
+    <color name="brand_card">#151C28</color>
+    <color name="brand_surface_med">#1E2738</color>
+    <color name="brand_surface_high">#263248</color>
+    <color name="brand_stroke">#2E3B52</color>
+
+    <!-- WCAG AA+ Typography Contrast Tokens -->
+    <color name="brand_on_surface">#F1F5F9</color>
+    <color name="brand_muted">#94A3B8</color>
+
+    <color name="status_ok">#4ADE80</color>
+    <color name="status_warn">#FBBF24</color>
+    <color name="ic_launcher_bg">#EDE9FE</color>
+</resources>

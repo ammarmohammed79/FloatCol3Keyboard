@@ -47,6 +47,7 @@
     <string name="theme_amber">ذهبي دافئ</string>
     <string name="theme_purple">بنفسجي ملكي</string>
     <string name="theme_cyber">نيون سايبربانك</string>
+    <string name="theme_dynamic">ألوان النظام (Material You)</string>
     <string name="theme_custom">ألوان مخصّصة…</string>
     <string name="custom_theme_title">تخصيص ألوان الثيم</string>
     <string name="custom_panel_label">لون خلفية الكيبورد (#RRGGBB)</string>
@@ -199,6 +200,7 @@
     <string name="setting_bottom_toolbar">نقل شريط الأدوات العائم للأسفل (أقرب للإبهام)</string>
     <string name="setting_swipe_down_collapse">السحب السريع لأسفل على الشريط العلوي لطيّ الكيبورد فوراً</string>
     <string name="setting_show_secondary_hints">إظهار تلميحات الحروف الثانوية في زاوية الأزرار</string>
+    <string name="setting_expressive_animations">حركات النوابض المرنة وتشكّل الأزرار (Material 3 Expressive)</string>
 
     <!-- v1.7.0 Quick Settings Tile -->
     <string name="tile_label">3Cols Keyboard</string>

@@ -172,31 +172,33 @@ data class KeyboardThemePalette(
 )
 
 /**
- * 16 built-in themes (8 dark + 8 light) plus CUSTOM user-defined palette.
+ * 18 themes: 8 Dark Solid + 8 Light Solid + Material You DYNAMIC (Android 12+) + CUSTOM user palette.
+ * Follows the Solid Colour System (0xFF opaque surfaces; overall translucency is controlled by opacityPercent)
+ * with clear tonal Surface Hierarchy (panelBg L3 -> headerBg L2 -> keyNormalBg L4 -> keyAccentBg L5).
  */
 enum class KeyboardTheme(
     val key: String,
     val isLight: Boolean,
     val palette: KeyboardThemePalette
 ) {
-    // --- Dark Themes (8) ---
+    // --- Dark Solid Themes (8) ---
     SLATE(
         key = "slate",
         isLight = false,
         palette = KeyboardThemePalette(
             id = "slate",
-            panelBg = 0xEE0F172A.toInt(),
-            panelStroke = 0xFF334155.toInt(),
-            headerBg = 0xFF1E293B.toInt(),
-            keyNormalBg = 0xFF1E293B.toInt(),
-            keyNormalPressed = 0xFF334155.toInt(),
-            keySecondaryBg = 0xFF293548.toInt(),
-            keyAccentBg = 0xFF0284C7.toInt(),
-            keyText = 0xFFF8FAFC.toInt(),
+            panelBg = 0xFF151C28.toInt(),
+            panelStroke = 0xFF2E3B52.toInt(),
+            headerBg = 0xFF1D2637.toInt(),
+            keyNormalBg = 0xFF263248.toInt(),
+            keyNormalPressed = 0xFF364766.toInt(),
+            keySecondaryBg = 0xFF1E283B.toInt(),
+            keyAccentBg = 0xFF60A5FA.toInt(),
+            keyText = 0xFFF1F5F9.toInt(),
             keySubText = 0xFF94A3B8.toInt(),
-            accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF38BDF8.toInt(),
-            popupBg = 0xFF0B1120.toInt()
+            accentText = 0xFF06213F.toInt(),
+            handleColor = 0xFF60A5FA.toInt(),
+            popupBg = 0xFF0D1119.toInt()
         )
     ),
     AMOLED(
@@ -204,18 +206,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "amoled",
-            panelBg = 0xF5000000.toInt(),
+            panelBg = 0xFF000000.toInt(),
             panelStroke = 0xFF27272A.toInt(),
-            headerBg = 0xFF0A0A0C.toInt(),
-            keyNormalBg = 0xFF121216.toInt(),
-            keyNormalPressed = 0xFF27272A.toInt(),
-            keySecondaryBg = 0xFF1C1C22.toInt(),
-            keyAccentBg = 0xFF06B6D4.toInt(),
+            headerBg = 0xFF0D0D10.toInt(),
+            keyNormalBg = 0xFF18181D.toInt(),
+            keyNormalPressed = 0xFF2A2A32.toInt(),
+            keySecondaryBg = 0xFF111115.toInt(),
+            keyAccentBg = 0xFF22D3EE.toInt(),
             keyText = 0xFFFFFFFF.toInt(),
             keySubText = 0xFFA1A1AA.toInt(),
             accentText = 0xFF041C24.toInt(),
             handleColor = 0xFF22D3EE.toInt(),
-            popupBg = 0xFF000000.toInt()
+            popupBg = 0xFF09090B.toInt()
         )
     ),
     MIDNIGHT(
@@ -223,18 +225,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "midnight",
-            panelBg = 0xEE0B1026.toInt(),
+            panelBg = 0xFF0D132B.toInt(),
             panelStroke = 0xFF2D3A6B.toInt(),
-            headerBg = 0xFF151E3F.toInt(),
-            keyNormalBg = 0xFF19244D.toInt(),
-            keyNormalPressed = 0xFF2C3E7A.toInt(),
-            keySecondaryBg = 0xFF222E5E.toInt(),
-            keyAccentBg = 0xFF6366F1.toInt(),
+            headerBg = 0xFF151E42.toInt(),
+            keyNormalBg = 0xFF1E2A57.toInt(),
+            keyNormalPressed = 0xFF2E3F7D.toInt(),
+            keySecondaryBg = 0xFF172147.toInt(),
+            keyAccentBg = 0xFF818CF8.toInt(),
             keyText = 0xFFEEF2FF.toInt(),
             keySubText = 0xFFA5B4FC.toInt(),
-            accentText = 0xFFFFFFFF.toInt(),
+            accentText = 0xFF0F1333.toInt(),
             handleColor = 0xFF818CF8.toInt(),
-            popupBg = 0xFF070B1A.toInt()
+            popupBg = 0xFF080C1F.toInt()
         )
     ),
     EMERALD(
@@ -242,18 +244,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "emerald",
-            panelBg = 0xEE061A17.toInt(),
-            panelStroke = 0xFF164E43.toInt(),
-            headerBg = 0xFF0C2B26.toInt(),
-            keyNormalBg = 0xFF10352F.toInt(),
-            keyNormalPressed = 0xFF1A5249.toInt(),
-            keySecondaryBg = 0xFF134039.toInt(),
-            keyAccentBg = 0xFF10B981.toInt(),
+            panelBg = 0xFF0C1C18.toInt(),
+            panelStroke = 0xFF1E483E.toInt(),
+            headerBg = 0xFF132924.toInt(),
+            keyNormalBg = 0xFF1C3B34.toInt(),
+            keyNormalPressed = 0xFF28544A.toInt(),
+            keySecondaryBg = 0xFF152E28.toInt(),
+            keyAccentBg = 0xFF34D399.toInt(),
             keyText = 0xFFECFDF5.toInt(),
             keySubText = 0xFF6EE7B7.toInt(),
-            accentText = 0xFF022C22.toInt(),
+            accentText = 0xFF03281E.toInt(),
             handleColor = 0xFF34D399.toInt(),
-            popupBg = 0xFF03110E.toInt()
+            popupBg = 0xFF071310.toInt()
         )
     ),
     ROSE(
@@ -261,18 +263,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "rose",
-            panelBg = 0xEE1F0B14.toInt(),
-            panelStroke = 0xFF5C1F38.toInt(),
-            headerBg = 0xFF301120.toInt(),
-            keyNormalBg = 0xFF3B1627.toInt(),
-            keyNormalPressed = 0xFF5E223D.toInt(),
-            keySecondaryBg = 0xFF4A1B31.toInt(),
-            keyAccentBg = 0xFFF43F5E.toInt(),
+            panelBg = 0xFF210D16.toInt(),
+            panelStroke = 0xFF5C223B.toInt(),
+            headerBg = 0xFF301321.toInt(),
+            keyNormalBg = 0xFF421A2D.toInt(),
+            keyNormalPressed = 0xFF612642.toInt(),
+            keySecondaryBg = 0xFF331423.toInt(),
+            keyAccentBg = 0xFFFB7185.toInt(),
             keyText = 0xFFFFF1F2.toInt(),
             keySubText = 0xFFFDA4AF.toInt(),
-            accentText = 0xFFFFFFFF.toInt(),
+            accentText = 0xFF3B0613.toInt(),
             handleColor = 0xFFFB7185.toInt(),
-            popupBg = 0xFF15070D.toInt()
+            popupBg = 0xFF17080F.toInt()
         )
     ),
     AMBER(
@@ -280,18 +282,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "amber",
-            panelBg = 0xEE1C140A.toInt(),
+            panelBg = 0xFF1F160B.toInt(),
             panelStroke = 0xFF593D16.toInt(),
-            headerBg = 0xFF2B1F0F.toInt(),
-            keyNormalBg = 0xFF362713.toInt(),
-            keyNormalPressed = 0xFF573E1E.toInt(),
-            keySecondaryBg = 0xFF453118.toInt(),
-            keyAccentBg = 0xFFF59E0B.toInt(),
+            headerBg = 0xFF2E2110.toInt(),
+            keyNormalBg = 0xFF3D2C16.toInt(),
+            keyNormalPressed = 0xFF594020.toInt(),
+            keySecondaryBg = 0xFF302211.toInt(),
+            keyAccentBg = 0xFFFBBF24.toInt(),
             keyText = 0xFFFFFBEB.toInt(),
             keySubText = 0xFFFCD34D.toInt(),
-            accentText = 0xFF1C140A.toInt(),
+            accentText = 0xFF261805.toInt(),
             handleColor = 0xFFFBBF24.toInt(),
-            popupBg = 0xFF120C05.toInt()
+            popupBg = 0xFF140E06.toInt()
         )
     ),
     PURPLE(
@@ -299,18 +301,18 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "purple",
-            panelBg = 0xEE150D26.toInt(),
+            panelBg = 0xFF170F29.toInt(),
             panelStroke = 0xFF462B7A.toInt(),
-            headerBg = 0xFF21143B.toInt(),
-            keyNormalBg = 0xFF291A4A.toInt(),
-            keyNormalPressed = 0xFF432A78.toInt(),
-            keySecondaryBg = 0xFF34215E.toInt(),
-            keyAccentBg = 0xFFA855F7.toInt(),
+            headerBg = 0xFF22163D.toInt(),
+            keyNormalBg = 0xFF2F1E54.toInt(),
+            keyNormalPressed = 0xFF462D7D.toInt(),
+            keySecondaryBg = 0xFF251842.toInt(),
+            keyAccentBg = 0xFFC084FC.toInt(),
             keyText = 0xFFFAF5FF.toInt(),
             keySubText = 0xFFD8B4FE.toInt(),
-            accentText = 0xFFFFFFFF.toInt(),
+            accentText = 0xFF210B38.toInt(),
             handleColor = 0xFFC084FC.toInt(),
-            popupBg = 0xFF0E081B.toInt()
+            popupBg = 0xFF0F091C.toInt()
         )
     ),
     CYBER(
@@ -318,38 +320,38 @@ enum class KeyboardTheme(
         isLight = false,
         palette = KeyboardThemePalette(
             id = "cyber",
-            panelBg = 0xF0090915.toInt(),
+            panelBg = 0xFF0B0B1A.toInt(),
             panelStroke = 0xFFE11D8F.toInt(),
-            headerBg = 0xFF14132A.toInt(),
-            keyNormalBg = 0xFF181733.toInt(),
-            keyNormalPressed = 0xFF2A2857.toInt(),
-            keySecondaryBg = 0xFF231942.toInt(),
-            keyAccentBg = 0xFF00E5C3.toInt(),
+            headerBg = 0xFF151430.toInt(),
+            keyNormalBg = 0xFF1E1D42.toInt(),
+            keyNormalPressed = 0xFF302D66.toInt(),
+            keySecondaryBg = 0xFF191538.toInt(),
+            keyAccentBg = 0xFF00F5D4.toInt(),
             keyText = 0xFFECFEFF.toInt(),
             keySubText = 0xFFF472B6.toInt(),
-            accentText = 0xFF061A17.toInt(),
+            accentText = 0xFF041F1B.toInt(),
             handleColor = 0xFF00F5D4.toInt(),
-            popupBg = 0xFF05050D.toInt()
+            popupBg = 0xFF060612.toInt()
         )
     ),
 
-    // --- Light Themes (8) ---
+    // --- Light Solid Themes (8) ---
     LIGHT(
         key = "light",
         isLight = true,
         palette = KeyboardThemePalette(
             id = "light",
-            panelBg = 0xF4F8FAFC.toInt(),
+            panelBg = 0xFFEAEFF8.toInt(),
             panelStroke = 0xFFCBD5E1.toInt(),
-            headerBg = 0xFFE2E8F0.toInt(),
+            headerBg = 0xFFDFE7F4.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFE2E8F0.toInt(),
-            keySecondaryBg = 0xFFE2E8F0.toInt(),
-            keyAccentBg = 0xFF0284C7.toInt(),
+            keyNormalPressed = 0xFFDCE6F7.toInt(),
+            keySecondaryBg = 0xFFD9E2F2.toInt(),
+            keyAccentBg = 0xFF1D4ED8.toInt(),
             keyText = 0xFF0F172A.toInt(),
-            keySubText = 0xFF64748B.toInt(),
+            keySubText = 0xFF475569.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF0284C7.toInt(),
+            handleColor = 0xFF1D4ED8.toInt(),
             popupBg = 0xFFFFFFFF.toInt()
         )
     ),
@@ -358,17 +360,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "paper",
-            panelBg = 0xF6FFFFFF.toInt(),
-            panelStroke = 0xFFE4E4E7.toInt(),
-            headerBg = 0xFFF4F4F5.toInt(),
-            keyNormalBg = 0xFFFAFAFA.toInt(),
-            keyNormalPressed = 0xFFE4E4E7.toInt(),
-            keySecondaryBg = 0xFFECECEF.toInt(),
+            panelBg = 0xFFF1F2F4.toInt(),
+            panelStroke = 0xFFDADCE0.toInt(),
+            headerBg = 0xFFE6E8EC.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
+            keyNormalPressed = 0xFFE2E4E9.toInt(),
+            keySecondaryBg = 0xFFE4E6EB.toInt(),
             keyAccentBg = 0xFF18181B.toInt(),
             keyText = 0xFF18181B.toInt(),
-            keySubText = 0xFF71717A.toInt(),
+            keySubText = 0xFF52525B.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF3F3F46.toInt(),
+            handleColor = 0xFF27272A.toInt(),
             popupBg = 0xFFFFFFFF.toInt()
         )
     ),
@@ -377,17 +379,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "ocean",
-            panelBg = 0xF4E0F2FE.toInt(),
+            panelBg = 0xFFDDF0FC.toInt(),
             panelStroke = 0xFF7DD3FC.toInt(),
-            headerBg = 0xFFBAE6FD.toInt(),
-            keyNormalBg = 0xFFF0F9FF.toInt(),
+            headerBg = 0xFFC5E6FA.toInt(),
+            keyNormalBg = 0xFFFFFFFF.toInt(),
             keyNormalPressed = 0xFFBAE6FD.toInt(),
-            keySecondaryBg = 0xFFCCEBF9.toInt(),
+            keySecondaryBg = 0xFFC8E7FA.toInt(),
             keyAccentBg = 0xFF0369A1.toInt(),
             keyText = 0xFF0C4A6E.toInt(),
-            keySubText = 0xFF0284C7.toInt(),
+            keySubText = 0xFF0369A1.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF0284C7.toInt(),
+            handleColor = 0xFF0369A1.toInt(),
             popupBg = 0xFFF0F9FF.toInt()
         )
     ),
@@ -396,17 +398,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "cream",
-            panelBg = 0xF4FFFBEB.toInt(),
-            panelStroke = 0xFFFDE68A.toInt(),
-            headerBg = 0xFFFEF3C7.toInt(),
+            panelBg = 0xFFFAF1DC.toInt(),
+            panelStroke = 0xFFEBD096.toInt(),
+            headerBg = 0xFFF2E3C2.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFFEF3C7.toInt(),
-            keySecondaryBg = 0xFFFEF3C7.toInt(),
-            keyAccentBg = 0xFFD97706.toInt(),
-            keyText = 0xFF451A03.toInt(),
-            keySubText = 0xFFB45309.toInt(),
+            keyNormalPressed = 0xFFF5E6C4.toInt(),
+            keySecondaryBg = 0xFFF0E1BE.toInt(),
+            keyAccentBg = 0xFFB45309.toInt(),
+            keyText = 0xFF3B1A05.toInt(),
+            keySubText = 0xFF7C3A0B.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFFD97706.toInt(),
+            handleColor = 0xFFB45309.toInt(),
             popupBg = 0xFFFFFBEB.toInt()
         )
     ),
@@ -415,17 +417,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "mint",
-            panelBg = 0xF4ECFDF5.toInt(),
-            panelStroke = 0xFFA7F3D0.toInt(),
-            headerBg = 0xFFD1FAE5.toInt(),
+            panelBg = 0xFFDDF7EC.toInt(),
+            panelStroke = 0xFF9BE6C7.toInt(),
+            headerBg = 0xFFC7EEDF.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFD1FAE5.toInt(),
-            keySecondaryBg = 0xFFD1FAE5.toInt(),
-            keyAccentBg = 0xFF059669.toInt(),
+            keyNormalPressed = 0xFFC2EEDC.toInt(),
+            keySecondaryBg = 0xFFC5EBDC.toInt(),
+            keyAccentBg = 0xFF047857.toInt(),
             keyText = 0xFF064E3B.toInt(),
-            keySubText = 0xFF047857.toInt(),
+            keySubText = 0xFF065F46.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF059669.toInt(),
+            handleColor = 0xFF047857.toInt(),
             popupBg = 0xFFECFDF5.toInt()
         )
     ),
@@ -434,17 +436,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "blossom",
-            panelBg = 0xF4FFF1F2.toInt(),
-            panelStroke = 0xFFFECDD3.toInt(),
-            headerBg = 0xFFFFE4E6.toInt(),
+            panelBg = 0xFFFCE7EC.toInt(),
+            panelStroke = 0xFFF8B8C7.toInt(),
+            headerBg = 0xFFF9D4DD.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFFFE4E6.toInt(),
-            keySecondaryBg = 0xFFFFE4E6.toInt(),
-            keyAccentBg = 0xFFE11D48.toInt(),
+            keyNormalPressed = 0xFFFAD1DC.toInt(),
+            keySecondaryBg = 0xFFF7D0DA.toInt(),
+            keyAccentBg = 0xFFBE123C.toInt(),
             keyText = 0xFF4C0519.toInt(),
-            keySubText = 0xFFBE123C.toInt(),
+            keySubText = 0xFF9F1239.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFFE11D48.toInt(),
+            handleColor = 0xFFBE123C.toInt(),
             popupBg = 0xFFFFF1F2.toInt()
         )
     ),
@@ -453,17 +455,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "lavender",
-            panelBg = 0xF4F5F3FF.toInt(),
-            panelStroke = 0xFFDDD6FE.toInt(),
-            headerBg = 0xFFEDE9FE.toInt(),
+            panelBg = 0xFFECE8FC.toInt(),
+            panelStroke = 0xFFCFC4F7.toInt(),
+            headerBg = 0xFFDFD7FA.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFEDE9FE.toInt(),
-            keySecondaryBg = 0xFFEDE9FE.toInt(),
-            keyAccentBg = 0xFF7C3AED.toInt(),
+            keyNormalPressed = 0xFFDCD3FA.toInt(),
+            keySecondaryBg = 0xFFDDD4F7.toInt(),
+            keyAccentBg = 0xFF6D28D9.toInt(),
             keyText = 0xFF2E1065.toInt(),
-            keySubText = 0xFF6D28D9.toInt(),
+            keySubText = 0xFF5B21B6.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF7C3AED.toInt(),
+            handleColor = 0xFF6D28D9.toInt(),
             popupBg = 0xFFF5F3FF.toInt()
         )
     ),
@@ -472,18 +474,39 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "sand",
-            panelBg = 0xF4FAF5F0.toInt(),
-            panelStroke = 0xFFE7D5C5.toInt(),
-            headerBg = 0xFFF0E4D8.toInt(),
+            panelBg = 0xFFF2E6DC.toInt(),
+            panelStroke = 0xFFDCC4B2.toInt(),
+            headerBg = 0xFFE6D5C7.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFE7D5C5.toInt(),
-            keySecondaryBg = 0xFFF0E4D8.toInt(),
+            keyNormalPressed = 0xFFE6D4C5.toInt(),
+            keySecondaryBg = 0xFFE4D2C4.toInt(),
             keyAccentBg = 0xFFC2410C.toInt(),
-            keyText = 0xFF431407.toInt(),
-            keySubText = 0xFF9A3412.toInt(),
+            keyText = 0xFF3A1306.toInt(),
+            keySubText = 0xFF7C2D12.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
             handleColor = 0xFFC2410C.toInt(),
             popupBg = 0xFFFAF5F0.toInt()
+        )
+    ),
+
+    // --- Material You Dynamic Color (Android 12+) ---
+    DYNAMIC(
+        key = "dynamic",
+        isLight = false,
+        palette = KeyboardThemePalette(
+            id = "dynamic",
+            panelBg = 0xFF151C28.toInt(),
+            panelStroke = 0xFF2E3B52.toInt(),
+            headerBg = 0xFF1D2637.toInt(),
+            keyNormalBg = 0xFF263248.toInt(),
+            keyNormalPressed = 0xFF364766.toInt(),
+            keySecondaryBg = 0xFF1E283B.toInt(),
+            keyAccentBg = 0xFF60A5FA.toInt(),
+            keyText = 0xFFF1F5F9.toInt(),
+            keySubText = 0xFF94A3B8.toInt(),
+            accentText = 0xFF06213F.toInt(),
+            handleColor = 0xFF60A5FA.toInt(),
+            popupBg = 0xFF0D1119.toInt()
         )
     ),
 
@@ -493,17 +516,17 @@ enum class KeyboardTheme(
         isLight = true,
         palette = KeyboardThemePalette(
             id = "custom",
-            panelBg = 0xF4F8FAFC.toInt(),
+            panelBg = 0xFFEAEFF8.toInt(),
             panelStroke = 0xFFCBD5E1.toInt(),
-            headerBg = 0xFFE2E8F0.toInt(),
+            headerBg = 0xFFDFE7F4.toInt(),
             keyNormalBg = 0xFFFFFFFF.toInt(),
-            keyNormalPressed = 0xFFE2E8F0.toInt(),
-            keySecondaryBg = 0xFFE2E8F0.toInt(),
-            keyAccentBg = 0xFF0284C7.toInt(),
+            keyNormalPressed = 0xFFDCE6F7.toInt(),
+            keySecondaryBg = 0xFFD9E2F2.toInt(),
+            keyAccentBg = 0xFF1D4ED8.toInt(),
             keyText = 0xFF0F172A.toInt(),
-            keySubText = 0xFF64748B.toInt(),
+            keySubText = 0xFF475569.toInt(),
             accentText = 0xFFFFFFFF.toInt(),
-            handleColor = 0xFF0284C7.toInt(),
+            handleColor = 0xFF1D4ED8.toInt(),
             popupBg = 0xFFFFFFFF.toInt()
         )
     );
@@ -525,11 +548,11 @@ data class KeyboardSettings(
     val nightTheme: KeyboardTheme = KeyboardTheme.SLATE,
     val keyShape: KeyShape = KeyShape.ROUNDED,
     val keyFontStyle: KeyFontStyle = KeyFontStyle.DEFAULT,
-    val keyHeightDp: Int = 34,
+    val keyHeightDp: Int = 36,
     val keyTextSizeSp: Int = 16,
     val boldKeys: Boolean = false,
-    val widthDp: Int = 188,
-    val opacityPercent: Int = 95,
+    val widthDp: Int = 192,
+    val opacityPercent: Int = 100,
     val longPressDelayMs: Int = 350,
     val flickUpEnabled: Boolean = true,
     val edgePeekCollapsed: Boolean = false,
@@ -539,6 +562,7 @@ data class KeyboardSettings(
     val bottomToolbar: Boolean = false,
     val swipeDownCollapse: Boolean = true,
     val showSecondaryHints: Boolean = true,
+    val expressiveAnimations: Boolean = true,
     val hapticEnabled: Boolean = true,
     val hapticStrength: Int = 50,
     val soundEnabled: Boolean = false,
@@ -557,9 +581,9 @@ data class KeyboardSettings(
     val showIncognitoBtn: Boolean = true,
     val backgroundImagePath: String = "",
     val backgroundDimPercent: Int = 45,
-    val customPanelColor: Int = 0xFFF8FAFC.toInt(),
+    val customPanelColor: Int = 0xFFEAEFF8.toInt(),
     val customKeyColor: Int = 0xFFFFFFFF.toInt(),
-    val customAccentColor: Int = 0xFF0284C7.toInt(),
+    val customAccentColor: Int = 0xFF1D4ED8.toInt(),
     val posX: Float = -1f,
     val posY: Float = -1f,
     val landPosX: Float = -1f,
@@ -589,17 +613,18 @@ data class KeyboardSettings(
 
     fun resolvePalette(isSystemNightMode: Boolean = false): KeyboardThemePalette {
         val activeTheme = when {
+            theme == KeyboardTheme.DYNAMIC -> if (isSystemNightMode) KeyboardTheme.SLATE else KeyboardTheme.LIGHT
             autoDayNightTheme -> if (isSystemNightMode) nightTheme else dayTheme
             else -> theme
         }
         if (activeTheme != KeyboardTheme.CUSTOM) return activeTheme.palette
-        val panel = (0xF2 shl 24) or (customPanelColor and 0x00FFFFFF)
+        val panel = (0xFF shl 24) or (customPanelColor and 0x00FFFFFF)
         val keyBg = (0xFF shl 24) or (customKeyColor and 0x00FFFFFF)
         val accent = (0xFF shl 24) or (customAccentColor and 0x00FFFFFF)
         val isKeyLight = isColorLight(keyBg)
         val isAccentLight = isColorLight(accent)
         val keyText = if (isKeyLight) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt()
-        val subText = if (isKeyLight) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
+        val subText = if (isKeyLight) 0xFF475569.toInt() else 0xFF94A3B8.toInt()
         val accentText = if (isAccentLight) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
         val secBg = shadeColor(keyBg, if (isKeyLight) 0.90f else 1.18f)
         val pressedBg = shadeColor(keyBg, if (isKeyLight) 0.84f else 1.30f)
@@ -634,6 +659,26 @@ data class KeyboardSettings(
             val g = (argb shr 8) and 0xFF
             val b = argb and 0xFF
             return (0.299 * r + 0.587 * g + 0.114 * b) >= 145.0
+        }
+
+        /** WCAG 2.1 contrast ratio between two sRGB colors (1.0 .. 21.0). */
+        fun contrastRatio(fgArgb: Int, bgArgb: Int): Double {
+            val l1 = relativeLuminance(fgArgb)
+            val l2 = relativeLuminance(bgArgb)
+            val lighter = maxOf(l1, l2)
+            val darker = minOf(l1, l2)
+            return (lighter + 0.05) / (darker + 0.05)
+        }
+
+        private fun relativeLuminance(argb: Int): Double {
+            fun linearize(channel: Int): Double {
+                val c = channel / 255.0
+                return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+            }
+            val r = linearize((argb shr 16) and 0xFF)
+            val g = linearize((argb shr 8) and 0xFF)
+            val b = linearize(argb and 0xFF)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
         }
 
         private fun shadeColor(argb: Int, factor: Float): Int {

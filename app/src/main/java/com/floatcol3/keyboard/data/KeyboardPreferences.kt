@@ -42,11 +42,11 @@ class KeyboardPreferences(context: Context) {
             nightTheme = KeyboardTheme.fromKey(prefs.getString(KEY_NIGHT_THEME, KeyboardTheme.SLATE.key)),
             keyShape = KeyShape.fromKey(prefs.getString(KEY_SHAPE, KeyShape.ROUNDED.key)),
             keyFontStyle = KeyFontStyle.fromKey(prefs.getString(KEY_FONT_STYLE, KeyFontStyle.DEFAULT.key)),
-            keyHeightDp = prefs.getInt(KEY_HEIGHT_DP, 34).coerceIn(28, 46),
+            keyHeightDp = prefs.getInt(KEY_HEIGHT_DP, 36).coerceIn(28, 46),
             keyTextSizeSp = prefs.getInt(KEY_TEXT_SIZE_SP, 16).coerceIn(12, 22),
             boldKeys = prefs.getBoolean(KEY_BOLD_KEYS, false),
-            widthDp = prefs.getInt(KEY_WIDTH_DP, 188).coerceIn(156, 248),
-            opacityPercent = prefs.getInt(KEY_OPACITY, 95).coerceIn(40, 100),
+            widthDp = prefs.getInt(KEY_WIDTH_DP, 192).coerceIn(156, 248),
+            opacityPercent = prefs.getInt(KEY_OPACITY, 100).coerceIn(40, 100),
             longPressDelayMs = prefs.getInt(KEY_LONG_PRESS_MS, 350).coerceIn(200, 650),
             flickUpEnabled = prefs.getBoolean(KEY_FLICK_UP, true),
             edgePeekCollapsed = prefs.getBoolean(KEY_EDGE_PEEK, false),
@@ -56,6 +56,7 @@ class KeyboardPreferences(context: Context) {
             bottomToolbar = prefs.getBoolean(KEY_BOTTOM_TOOLBAR, false),
             swipeDownCollapse = prefs.getBoolean(KEY_SWIPE_DOWN_COLLAPSE, true),
             showSecondaryHints = prefs.getBoolean(KEY_SHOW_SECONDARY_HINTS, true),
+            expressiveAnimations = prefs.getBoolean(KEY_EXPRESSIVE_ANIMATIONS, true),
             hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true),
             hapticStrength = prefs.getInt(KEY_HAPTIC_STRENGTH, 50).coerceIn(10, 100),
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, false),
@@ -156,6 +157,7 @@ class KeyboardPreferences(context: Context) {
     fun saveBottomToolbar(enabled: Boolean) = prefs.edit().putBoolean(KEY_BOTTOM_TOOLBAR, enabled).apply()
     fun saveSwipeDownCollapse(enabled: Boolean) = prefs.edit().putBoolean(KEY_SWIPE_DOWN_COLLAPSE, enabled).apply()
     fun saveShowSecondaryHints(enabled: Boolean) = prefs.edit().putBoolean(KEY_SHOW_SECONDARY_HINTS, enabled).apply()
+    fun saveExpressiveAnimations(enabled: Boolean) = prefs.edit().putBoolean(KEY_EXPRESSIVE_ANIMATIONS, enabled).apply()
     fun saveHapticEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
     fun saveHapticStrength(strength: Int) = prefs.edit().putInt(KEY_HAPTIC_STRENGTH, strength.coerceIn(10, 100)).apply()
     fun saveSoundEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply()
@@ -408,6 +410,7 @@ class KeyboardPreferences(context: Context) {
         root.put("bottomToolbar", s.bottomToolbar)
         root.put("swipeDownCollapse", s.swipeDownCollapse)
         root.put("showSecondaryHints", s.showSecondaryHints)
+        root.put("expressiveAnimations", s.expressiveAnimations)
         root.put("hapticEnabled", s.hapticEnabled)
         root.put("hapticStrength", s.hapticStrength)
         root.put("soundEnabled", s.soundEnabled)
@@ -462,6 +465,7 @@ class KeyboardPreferences(context: Context) {
         if (root.has("bottomToolbar")) ed.putBoolean(KEY_BOTTOM_TOOLBAR, root.getBoolean("bottomToolbar"))
         if (root.has("swipeDownCollapse")) ed.putBoolean(KEY_SWIPE_DOWN_COLLAPSE, root.getBoolean("swipeDownCollapse"))
         if (root.has("showSecondaryHints")) ed.putBoolean(KEY_SHOW_SECONDARY_HINTS, root.getBoolean("showSecondaryHints"))
+        if (root.has("expressiveAnimations")) ed.putBoolean(KEY_EXPRESSIVE_ANIMATIONS, root.getBoolean("expressiveAnimations"))
         if (root.has("hapticEnabled")) ed.putBoolean(KEY_HAPTIC, root.getBoolean("hapticEnabled"))
         if (root.has("hapticStrength")) ed.putInt(KEY_HAPTIC_STRENGTH, root.getInt("hapticStrength").coerceIn(10, 100))
         if (root.has("soundEnabled")) ed.putBoolean(KEY_SOUND_ENABLED, root.getBoolean("soundEnabled"))
@@ -576,6 +580,7 @@ class KeyboardPreferences(context: Context) {
         private const val KEY_BOTTOM_TOOLBAR = "bottom_toolbar"
         private const val KEY_SWIPE_DOWN_COLLAPSE = "swipe_down_collapse"
         private const val KEY_SHOW_SECONDARY_HINTS = "show_secondary_hints"
+        private const val KEY_EXPRESSIVE_ANIMATIONS = "expressive_animations"
         private const val KEY_HAPTIC = "haptic_enabled"
         private const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         private const val KEY_SOUND_ENABLED = "sound_enabled"

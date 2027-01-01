@@ -29,6 +29,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -205,7 +206,7 @@ class FloatingKeyboardView(
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(18).toFloat())
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(24).toFloat())
                 }
             }
         }
@@ -226,7 +227,7 @@ class FloatingKeyboardView(
         panelContent = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LAYOUT_DIRECTION_LTR
-            setPadding(dp(6), dp(6), dp(6), dp(4))
+            setPadding(dp(8), dp(8), dp(8), dp(6))
         }
 
         panelBorderOverlay = View(context).apply {
@@ -442,7 +443,10 @@ class FloatingKeyboardView(
     private fun isLandscape(): Boolean =
         resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    private fun activePalette(): KeyboardThemePalette = settings.resolvePalette(isSystemNightMode())
+    private val springInterpolator = OvershootInterpolator(1.5f)
+
+    private fun activePalette(): KeyboardThemePalette =
+        DynamicPaletteResolver.resolve(context, settings, isSystemNightMode())
 
     private fun hasCustomPhotoBackground(): Boolean = cachedBgBitmap != null
 
@@ -1308,9 +1312,15 @@ class FloatingKeyboardView(
             updateCollapsedHandleAppearance()
             val pillTargetAlpha = collapsedPill.alpha
             collapsedPill.alpha = 0f
-            collapsedPill.scaleX = 0.86f
-            collapsedPill.scaleY = 0.86f
-            collapsedPill.animate().alpha(pillTargetAlpha).scaleX(1f).scaleY(1f).setDuration(120L).start()
+            collapsedPill.scaleX = 0.84f
+            collapsedPill.scaleY = 0.84f
+            collapsedPill.animate()
+                .alpha(pillTargetAlpha)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(if (settings.expressiveAnimations) 180L else 120L)
+                .setInterpolator(if (settings.expressiveAnimations) springInterpolator else null)
+                .start()
             post {
                 val margin = if (settings.edgePeekCollapsed) 0 else dp(8)
                 val clamped = FloatingPositioner.snapToEdge(
@@ -1328,9 +1338,15 @@ class FloatingKeyboardView(
             collapsedPill.visibility = View.GONE
             floatingPanel.visibility = View.VISIBLE
             floatingPanel.alpha = 0f
-            floatingPanel.scaleX = 0.94f
-            floatingPanel.scaleY = 0.94f
-            floatingPanel.animate().alpha(targetAlpha).scaleX(1f).scaleY(1f).setDuration(130L).start()
+            floatingPanel.scaleX = 0.92f
+            floatingPanel.scaleY = 0.92f
+            floatingPanel.animate()
+                .alpha(targetAlpha)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(if (settings.expressiveAnimations) 200L else 130L)
+                .setInterpolator(if (settings.expressiveAnimations) springInterpolator else null)
+                .start()
             post {
                 clampActiveViewIntoBounds()
                 rebuildSuggestionsBar()
@@ -1389,13 +1405,13 @@ class FloatingKeyboardView(
 
         val bgBmp = cachedBgBitmap
         if (bgBmp != null) {
-            floatingPanel.background = roundedRect(Color.BLACK, Color.TRANSPARENT, 0, dp(18))
+            floatingPanel.background = roundedRect(Color.BLACK, Color.TRANSPARENT, 0, dp(24))
             bgImageView.setImageBitmap(bgBmp)
             bgImageView.visibility = View.VISIBLE
             val dimAlpha = ((settings.backgroundDimPercent.coerceIn(15, 85) / 100f) * 255f).toInt().coerceIn(30, 225)
             bgDimView.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, dimAlpha))
             bgDimView.visibility = View.VISIBLE
-            panelBorderOverlay.background = roundedRect(Color.TRANSPARENT, strokeColor, strokeWidthPx, dp(18))
+            panelBorderOverlay.background = roundedRect(Color.TRANSPARENT, strokeColor, strokeWidthPx, dp(24))
             panelBorderOverlay.visibility = View.VISIBLE
         } else {
             bgImageView.visibility = View.GONE
@@ -1405,12 +1421,13 @@ class FloatingKeyboardView(
                 fill = palette.panelBg,
                 strokeColor = strokeColor,
                 strokeWidthPx = strokeWidthPx,
-                radiusPx = dp(18)
+                radiusPx = dp(24)
             )
         }
 
         val headerFill = if (bgBmp != null) ColorUtils.setAlphaComponent(palette.headerBg, 185) else palette.headerBg
-        headerBar.background = roundedRect(headerFill, Color.TRANSPARENT, 0, dp(12))
+        headerBar.background = roundedRect(headerFill, Color.TRANSPARENT, 0, dp(16))
+        utilityBar.background = roundedRect(headerFill, Color.TRANSPARENT, 0, dp(14))
         collapseBtn.setTextColor(palette.keySubText)
         closeBtn.setTextColor(palette.keySubText)
         gripIndicator.background = roundedRect(if (isIncognitoVisual) incognitoAccent else palette.handleColor, Color.TRANSPARENT, 0, dp(4))
@@ -1421,11 +1438,10 @@ class FloatingKeyboardView(
         updateCollapsedHandleAppearance()
 
         val chipRadius = when (settings.keyShape) {
-            KeyShape.PILL -> dp(16)
-            KeyShape.SHARP -> dp(4)
-            else -> dp(8)
+            KeyShape.SHARP -> dp(6)
+            else -> dp(16)
         }
-        langChipContainer.background = keyStateDrawable(KeyStyle.SECONDARY, palette)
+        langChipContainer.background = keyStateDrawable(KeyStyle.SECONDARY, palette, forcePill = settings.keyShape != KeyShape.SHARP)
         langGlobeIcon.imageTintList = ColorStateList.valueOf(palette.keyText)
         langBadgeText.text = settings.language.badge
         langBadgeText.setTextColor(palette.keySubText)
@@ -1511,7 +1527,7 @@ class FloatingKeyboardView(
         }
 
         val palette = activePalette()
-        floatingSuggestionsBar.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(16))
+        floatingSuggestionsBar.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(22))
         floatingSuggestionsBarDragHandle.setTextColor(palette.keySubText)
         floatingSuggestionsBarRow.removeAllViews()
 
@@ -1524,12 +1540,12 @@ class FloatingKeyboardView(
                 typeface = resolveKeyTypeface(idx == 0 || settings.boldKeys)
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setPadding(dp(12), dp(4), dp(12), dp(4))
                 background = roundedRect(
                     if (idx == 0) palette.keyAccentBg else palette.keySecondaryBg,
                     Color.TRANSPARENT,
                     0,
-                    dp(12)
+                    dp(16)
                 )
                 setOnClickListener {
                     performKeyFeedback(this)
@@ -1539,7 +1555,7 @@ class FloatingKeyboardView(
             floatingSuggestionsBarRow.addView(
                 chip,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                    if (idx < items.lastIndex) marginEnd = dp(5)
+                    if (idx < items.lastIndex) marginEnd = dp(6)
                 }
             )
         }
@@ -1564,7 +1580,7 @@ class FloatingKeyboardView(
         }
 
         val palette = activePalette()
-        floatingSuggestionsPanel.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(16))
+        floatingSuggestionsPanel.background = roundedRect(palette.panelBg, palette.panelStroke, dp(1), dp(24))
         floatingSuggestionsPanelTitle.text = if (settings.language == KeyboardLanguage.ARABIC) "⋮⋮ الاقتراحات" else "⋮⋮ Suggestions"
         floatingSuggestionsPanelTitle.setTextColor(palette.handleColor)
         floatingSuggestionsPanelClose.setTextColor(palette.keySubText)
@@ -2172,10 +2188,11 @@ class FloatingKeyboardView(
         val baseHeight = settings.keyHeightDp.coerceIn(28, 46)
         val keyHeightDp = when {
             isCompact -> (baseHeight + 12).coerceAtMost(56)
-            symbolsActive -> (baseHeight + 3).coerceAtMost(48)
+            symbolsActive -> (baseHeight + 4).coerceAtMost(48)
             else -> baseHeight
         }
-        val actionHeightDp = (baseHeight + 6).coerceIn(38, 48)
+        // Fitts's Law thumb-zone ergonomics: action row is generously sized (>= 44dp)
+        val actionHeightDp = (baseHeight + 8).coerceIn(44, 52)
 
         rows.forEachIndexed { rowIndex, rowKeys ->
             val isActionRow = rowIndex == rows.lastIndex
@@ -2187,13 +2204,13 @@ class FloatingKeyboardView(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(if (isActionRow) actionHeightDp else keyHeightDp)
             ).apply {
-                if (rowIndex > 0) topMargin = dp(if (isActionRow) 5 else 3)
+                if (rowIndex > 0) topMargin = dp(if (isActionRow) 8 else 4)
             }
 
             rowKeys.forEachIndexed { colIndex, keySpec ->
                 val keyView = buildKeyView(keySpec, palette, isCompact, isActionRow)
                 val keyLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (colIndex < rowKeys.lastIndex) marginEnd = dp(3)
+                    if (colIndex < rowKeys.lastIndex) marginEnd = dp(4)
                 }
                 rowLayout.addView(keyView, keyLp)
             }
@@ -2209,8 +2226,9 @@ class FloatingKeyboardView(
         isCompact: Boolean,
         isActionRow: Boolean
     ): View {
+        val isExpressiveEnter = keySpec.action == KeyAction.ENTER && settings.keyShape != KeyShape.SHARP
         val container = FrameLayout(context).apply {
-            background = keyStateDrawable(keySpec.style, palette)
+            background = keyStateDrawable(keySpec.style, palette, forcePill = isExpressiveEnter)
             isClickable = true
             isFocusable = false
         }
@@ -2231,8 +2249,10 @@ class FloatingKeyboardView(
                         setImageResource(iconRes)
                         imageTintList = ColorStateList.valueOf(textColor)
                         scaleType = ImageView.ScaleType.FIT_CENTER
+                        // Optical alignment for directional enter icon inside full-pill CTA
+                        translationY = dp(1).toFloat()
                     },
-                    LayoutParams(dp(20), dp(20), Gravity.CENTER)
+                    LayoutParams(dp(21), dp(21), Gravity.CENTER)
                 )
             }
             KeyAction.BACKSPACE -> {
@@ -2302,6 +2322,7 @@ class FloatingKeyboardView(
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
+                            animateKeySpring(v, pressed = true)
                             downX = event.rawX
                             swipedWord = false
                             dismissPopup()
@@ -2320,6 +2341,7 @@ class FloatingKeyboardView(
                         }
                         MotionEvent.ACTION_UP -> {
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             val wasRepeating = backspaceRepeatFired
                             stopBackspaceRepeat()
                             if (!swipedWord && !wasRepeating) listener.onKeyPressed(keySpec)
@@ -2327,6 +2349,7 @@ class FloatingKeyboardView(
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             stopBackspaceRepeat()
                             true
                         }
@@ -2344,6 +2367,7 @@ class FloatingKeyboardView(
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
+                            animateKeySpring(v, pressed = true)
                             downX = event.rawX
                             lastStepX = downX
                             cursorSwiped = false
@@ -2365,6 +2389,7 @@ class FloatingKeyboardView(
                         }
                         MotionEvent.ACTION_UP -> {
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             if (!cursorSwiped) {
                                 dismissPopup()
                                 performKeyFeedback(v)
@@ -2374,6 +2399,7 @@ class FloatingKeyboardView(
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             true
                         }
                         else -> false
@@ -2392,11 +2418,13 @@ class FloatingKeyboardView(
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
+                            animateKeySpring(v, pressed = true)
                             triggered = false
                             downY = event.rawY
                             val task = Runnable {
                                 triggered = true
                                 v.isPressed = false
+                                animateKeySpring(v, pressed = false)
                                 performKeyFeedback(v)
                                 if (keySpec.longPressVariants.size == 1) {
                                     dismissPopup()
@@ -2418,6 +2446,7 @@ class FloatingKeyboardView(
                                 longPressTask?.let { handler.removeCallbacks(it) }
                                 longPressTask = null
                                 v.isPressed = false
+                                animateKeySpring(v, pressed = false)
                                 dismissPopup()
                                 performKeyFeedback(v)
                                 val ch = keySpec.longPressVariants[0]
@@ -2429,6 +2458,7 @@ class FloatingKeyboardView(
                                     longPressTask?.let { handler.removeCallbacks(it) }
                                     longPressTask = null
                                     v.isPressed = false
+                                    animateKeySpring(v, pressed = false)
                                 }
                             }
                             true
@@ -2438,6 +2468,7 @@ class FloatingKeyboardView(
                             longPressTask = null
                             val wasPressed = v.isPressed
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             if (!triggered && wasPressed) {
                                 dismissPopup()
                                 performKeyFeedback(v)
@@ -2449,6 +2480,7 @@ class FloatingKeyboardView(
                             longPressTask?.let { handler.removeCallbacks(it) }
                             longPressTask = null
                             v.isPressed = false
+                            animateKeySpring(v, pressed = false)
                             true
                         }
                         else -> false
@@ -2457,15 +2489,64 @@ class FloatingKeyboardView(
             }
 
             else -> {
-                container.setOnClickListener { v ->
-                    dismissPopup()
-                    performKeyFeedback(v)
-                    listener.onKeyPressed(keySpec)
+                container.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.isPressed = true
+                            animateKeySpring(v, pressed = true)
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val inside = event.x >= 0 && event.x <= v.width && event.y >= 0 && event.y <= v.height
+                            if (v.isPressed != inside) {
+                                v.isPressed = inside
+                                animateKeySpring(v, pressed = inside)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            val wasPressed = v.isPressed
+                            v.isPressed = false
+                            animateKeySpring(v, pressed = false)
+                            if (wasPressed) {
+                                dismissPopup()
+                                performKeyFeedback(v)
+                                listener.onKeyPressed(keySpec)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            v.isPressed = false
+                            animateKeySpring(v, pressed = false)
+                            true
+                        }
+                        else -> false
+                    }
                 }
             }
         }
 
         return container
+    }
+
+    private fun animateKeySpring(view: View, pressed: Boolean) {
+        if (!settings.expressiveAnimations) return
+        view.animate().cancel()
+        if (pressed) {
+            view.animate()
+                .scaleX(0.92f)
+                .scaleY(0.92f)
+                .setDuration(75L)
+                .setInterpolator(null)
+                .start()
+        } else {
+            view.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(170L)
+                .setInterpolator(springInterpolator)
+                .start()
+        }
     }
 
     private fun startBackspaceRepeat(keySpec: KeySpec) {
@@ -2567,9 +2648,15 @@ class FloatingKeyboardView(
         popupOverlay.y = pt.y
         popupOverlay.animate().cancel()
         popupOverlay.alpha = 0f
-        popupOverlay.scaleX = 0.9f
-        popupOverlay.scaleY = 0.9f
-        popupOverlay.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(90L).start()
+        popupOverlay.scaleX = 0.86f
+        popupOverlay.scaleY = 0.86f
+        popupOverlay.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(if (settings.expressiveAnimations) 160L else 90L)
+            .setInterpolator(if (settings.expressiveAnimations) springInterpolator else null)
+            .start()
         post { listener.onTouchableBoundsChanged() }
     }
 
@@ -2607,7 +2694,11 @@ class FloatingKeyboardView(
         }
     }
 
-    private fun keyStateDrawable(style: KeyStyle, palette: KeyboardThemePalette): StateListDrawable {
+    private fun keyStateDrawable(
+        style: KeyStyle,
+        palette: KeyboardThemePalette,
+        forcePill: Boolean = false
+    ): StateListDrawable {
         val baseNormalColor = when (style) {
             KeyStyle.NORMAL -> palette.keyNormalBg
             KeyStyle.SECONDARY -> palette.keySecondaryBg
@@ -2618,13 +2709,27 @@ class FloatingKeyboardView(
         } else {
             baseNormalColor
         }
-        val pressedColor = if (style == KeyStyle.ACCENT) palette.handleColor else palette.keyNormalPressed
-        val radius = when (settings.keyShape) {
-            KeyShape.ROUNDED -> dp(9)
-            KeyShape.PILL -> dp(24)
-            KeyShape.SHARP -> dp(3)
-            KeyShape.OUTLINED -> dp(10)
-            KeyShape.TACTILE_3D -> dp(9)
+        val pressedColor = if (style == KeyStyle.ACCENT) {
+            ColorUtils.blendARGB(palette.keyAccentBg, palette.keyText, 0.16f)
+        } else {
+            palette.keyNormalPressed
+        }
+        val radius = if (forcePill) {
+            dp(26)
+        } else {
+            when (settings.keyShape) {
+                KeyShape.ROUNDED -> dp(12)
+                KeyShape.PILL -> dp(24)
+                KeyShape.SHARP -> dp(4)
+                KeyShape.OUTLINED -> dp(12)
+                KeyShape.TACTILE_3D -> dp(12)
+            }
+        }
+        // Material 3 Expressive Shape Morphing: rounded keys morph toward pill on press
+        val pressedRadius = if (settings.expressiveAnimations && !forcePill && settings.keyShape != KeyShape.SHARP) {
+            (radius + dp(8)).coerceAtMost(dp(22))
+        } else {
+            radius
         }
 
         val normalDrawable: Drawable = when (settings.keyShape) {
@@ -2642,7 +2747,7 @@ class FloatingKeyboardView(
             else -> roundedRect(normalColor, Color.TRANSPARENT, 0, radius)
         }
 
-        val pressedDrawable: Drawable = roundedRect(pressedColor, palette.handleColor, dp(1), radius)
+        val pressedDrawable: Drawable = roundedRect(pressedColor, palette.handleColor, dp(1), pressedRadius)
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressedDrawable)
             addState(intArrayOf(), normalDrawable)

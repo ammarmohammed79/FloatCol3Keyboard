@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FloatCol3" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.FloatCol3" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">#082F49</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+        <item name="colorPrimaryContainer">@color/brand_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/brand_surface_med</item>
+        <item name="colorOnSecondaryContainer">@color/brand_on_surface</item>
         <item name="android:colorBackground">@color/brand_surface</item>
-        <item name="colorSurface">@color/brand_card</item>
+        <item name="colorSurface">@color/brand_surface</item>
+        <item name="colorSurfaceContainerLow">@color/brand_card</item>
+        <item name="colorSurfaceContainer">@color/brand_surface_med</item>
+        <item name="colorSurfaceContainerHigh">@color/brand_surface_high</item>
         <item name="colorOnSurface">@color/brand_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/brand_muted</item>
+        <item name="colorOutlineVariant">@color/brand_stroke</item>
         <item name="android:statusBarColor">@color/brand_surface</item>
         <item name="android:navigationBarColor">@color/brand_surface</item>
+    </style>
+
+    <!-- Consistent Material 3 Expressive 24dp Card Style -->
+    <style name="Widget.FloatCol3.ExpressiveCard" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/brand_card</item>
+        <item name="cardCornerRadius">24dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">@color/brand_stroke</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 </resources>

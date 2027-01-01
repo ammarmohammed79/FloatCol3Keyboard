@@ -47,6 +47,7 @@
     <string name="theme_amber">Warm Amber</string>
     <string name="theme_purple">Royal Violet</string>
     <string name="theme_cyber">Cyber Neon</string>
+    <string name="theme_dynamic">Material You (Dynamic)</string>
     <string name="theme_custom">Custom Colors…</string>
     <string name="custom_theme_title">Custom Theme Colors</string>
     <string name="custom_panel_label">Panel Background (#RRGGBB)</string>
@@ -199,6 +200,7 @@
     <string name="setting_bottom_toolbar">Place Floating Toolbar at Bottom (Thumb-Friendly)</string>
     <string name="setting_swipe_down_collapse">Swipe Down on Top Bar to Collapse Immediately</string>
     <string name="setting_show_secondary_hints">Show Secondary Key Hints on Key Corners</string>
+    <string name="setting_expressive_animations">Material 3 Expressive Spring &amp; Key Shape Morphing</string>
 
     <!-- v1.7.0 Quick Settings Tile -->
     <string name="tile_label">3Cols Keyboard</string>
